@@ -32,7 +32,7 @@ withDefaults(defineProps<{
   focusAt: () => ({ x: 0, y: 0 }),
   mouthOpenSize: 0,
   scale: 1,
-  themeColorsHue: 220.44,
+  themeColorsHue: 340,
   themeColorsHueDynamic: false,
   live2dIdleAnimationEnabled: true,
   live2dAutoBlinkEnabled: true,

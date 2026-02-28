@@ -51,7 +51,7 @@ const props = withDefaults(defineProps<{
   focusAt: () => ({ x: 0, y: 0 }),
   disableFocusAt: false,
   scale: 1,
-  themeColorsHue: 220.44,
+  themeColorsHue: 340,
   themeColorsHueDynamic: false,
   live2dIdleAnimationEnabled: true,
   live2dAutoBlinkEnabled: true,

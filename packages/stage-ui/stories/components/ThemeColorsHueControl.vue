@@ -2,7 +2,7 @@
 import { VAR_HUE } from '@proj-airi/unocss-preset-chromatic'
 import { onMounted, ref, watch } from 'vue'
 
-const DEFAULT_THEME_COLORS_HUE = 220.44
+const DEFAULT_THEME_COLORS_HUE = 340
 
 const themeColorsHue = ref(DEFAULT_THEME_COLORS_HUE)
 
