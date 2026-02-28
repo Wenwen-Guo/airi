@@ -287,6 +287,9 @@ importers:
       '@proj-airi/unocss-preset-chromatic':
         specifier: ^1.0.2
         version: 1.0.2
+      '@rolldown/binding-win32-x64-msvc':
+        specifier: 1.0.0-rc.3
+        version: 1.0.0-rc.3
       '@types/node':
         specifier: ^24.10.14
         version: 24.10.14
@@ -21381,8 +21384,7 @@ snapshots:
   '@rolldown/binding-win32-x64-msvc@1.0.0-beta.51':
     optional: true
 
-  '@rolldown/binding-win32-x64-msvc@1.0.0-rc.3':
-    optional: true
+  '@rolldown/binding-win32-x64-msvc@1.0.0-rc.3': {}
 
   '@rolldown/binding-win32-x64-msvc@1.0.0-rc.5':
     optional: true

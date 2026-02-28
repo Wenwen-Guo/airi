@@ -114,6 +114,8 @@ catalogs:
 ignoredBuiltDependencies:
   - '@prisma/client'
   - better-sqlite3
+  # Skip building native canvas (used only by services/minecraft). Remove this and re-add canvas to onlyBuiltDependencies if you need the Minecraft service and have VS 2022 C++ tools.
+  - canvas
 
 onlyBuiltDependencies:
   - '@discordjs/opus'
@@ -122,7 +124,6 @@ onlyBuiltDependencies:
   - '@napi-rs/image'
   - '@parcel/watcher'
   - bufferutil
-  - canvas
   - core-js
   - electron
   - electron-click-drag-plugin

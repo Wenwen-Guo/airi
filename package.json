@@ -42,6 +42,7 @@
     "knip": "knip"
   },
   "devDependencies": {
+    "@rolldown/binding-win32-x64-msvc": "1.0.0-rc.3",
     "@antfu/eslint-config": "^7.6.1",
     "@arethetypeswrong/core": "^0.18.2",
     "@electron-toolkit/eslint-config-ts": "^3.1.0",
@@ -92,7 +93,7 @@
     "apps/**"
   ],
   "simple-git-hooks": {
-    "pre-commit": "pnpm nano-staged"
+    "pre-commit": "pnpm lint:fix"
   },
   "nano-staged": {
     "*": "moeru-lint --fix"
