@@ -6,8 +6,6 @@ import { defineProvider } from '../registry'
 
 const ENV_GATEWAY_AI_API_KEY = import.meta.env.VITE_GATEWAY_AI_API_KEY as string | undefined
 const ENV_GATEWAY_AI_BASE_URL = import.meta.env.VITE_GATEWAY_AI_BASE_URL as string | undefined
-console.log('ENV_GATEWAY_AI_API_KEY',import.meta.env.VITE_GATEWAY_AI_API_KEY);
-console.log('ENV_GATEWAY_AI_BASE_URL',import.meta.env.VITE_GATEWAY_AI_BASE_URL);
 
 const gatewayAIConfigSchema = z.object({
   apiKey: z

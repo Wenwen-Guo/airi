@@ -27,8 +27,8 @@ function initializeForm() {
 
   const defaultOptions = provider.defaultOptions?.() || {}
   baseUrl.value = (defaultOptions as any)?.baseUrl || ''
-  apiKey.value = ''
-  accountId.value = ''
+  apiKey.value = (defaultOptions as any)?.apiKey || ''
+  accountId.value = (defaultOptions as any)?.accountId || ''
 
   // Reset validation
   validation.value = 'unchecked'
