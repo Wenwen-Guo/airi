@@ -69,11 +69,13 @@ type AliyunNlsRegion = typeof ALIYUN_NLS_REGIONS[number]
 // Environment defaults for Volcengine (shared across Speech & Transcription)
 const ENV_VOLCENGINE_API_KEY = import.meta.env.VITE_VOLCENGINE_API_KEY as string | undefined
 const ENV_VOLCENGINE_APP_ID = import.meta.env.VITE_VOLCENGINE_APP_ID as string | undefined
+const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
 const ENV_VOLCENGINE_BASE_URL = import.meta.env.VITE_VOLCENGINE_BASE_URL as string | undefined
 const ENV_VOLCENGINE_TRANSCRIPTION_MODEL = import.meta.env.VITE_VOLCENGINE_TRANSCRIPTION_MODEL as string | undefined
 
 console.log('ENV_VOLCENGINE_API_KEY',ENV_VOLCENGINE_API_KEY);
 console.log('ENV_VOLCENGINE_APP_ID',ENV_VOLCENGINE_APP_ID);
+console.log('ENV_VOLCENGINE_SPEECH_BASE_URL',ENV_VOLCENGINE_SPEECH_BASE_URL);
 console.log('ENV_VOLCENGINE_BASE_URL',ENV_VOLCENGINE_BASE_URL);
 console.log('ENV_VOLCENGINE_TRANSCRIPTION_MODEL',ENV_VOLCENGINE_TRANSCRIPTION_MODEL);
 
@@ -1231,7 +1233,7 @@ export const useProvidersStore = defineStore('providers', () => {
       iconColor: 'i-lobe-icons:volcengine',
       defaultOptions: () => ({
         apiKey: ENV_VOLCENGINE_API_KEY ?? '',
-        baseUrl: ENV_VOLCENGINE_BASE_URL ?? 'https://unspeech.hyp3r.link/v1/',
+        baseUrl: ENV_VOLCENGINE_SPEECH_BASE_URL ?? '',
         app: {
           appId: ENV_VOLCENGINE_APP_ID ?? '',
         },
@@ -1241,8 +1243,7 @@ export const useProvidersStore = defineStore('providers', () => {
           || ENV_VOLCENGINE_API_KEY
           || ''
         const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
-          || ENV_VOLCENGINE_BASE_URL
-          || 'https://unspeech.hyp3r.link/v1/'
+          || ENV_VOLCENGINE_SPEECH_BASE_URL
         return createUnVolcengine(apiKey, baseUrl)
       },
       capabilities: {
@@ -1284,7 +1285,7 @@ export const useProvidersStore = defineStore('providers', () => {
           const appIdFromConfig = (config.app as any)?.appId as string | undefined
 
           const apiKey = apiKeyFromConfig || ENV_VOLCENGINE_API_KEY || ''
-          const baseUrl = baseUrlFromConfig || ENV_VOLCENGINE_BASE_URL || ''
+          const baseUrl = baseUrlFromConfig || ENV_VOLCENGINE_SPEECH_BASE_URL || ''
           const appId = (appIdFromConfig && appIdFromConfig.trim()) || ENV_VOLCENGINE_APP_ID || ''
 
           const errors = [
