@@ -1998,8 +1998,12 @@ export const useProvidersStore = defineStore('providers', () => {
     return availableProvidersMetadata.value.filter(metadata => metadata.category === 'chat')
   })
 
+  // Only Volcengine is shown for Speech (TTS); remove filter to restore all speech providers.
+  const ALLOWED_SPEECH_PROVIDER_IDS = ['volcengine']
   const allAudioSpeechProvidersMetadata = computed(() => {
-    return availableProvidersMetadata.value.filter(metadata => metadata.category === 'speech')
+    return availableProvidersMetadata.value.filter(
+      metadata => metadata.category === 'speech' && ALLOWED_SPEECH_PROVIDER_IDS.includes(metadata.id),
+    )
   })
 
   const allAudioTranscriptionProvidersMetadata = computed(() => {
