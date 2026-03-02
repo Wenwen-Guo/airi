@@ -709,6 +709,9 @@ pages:
       featherless:
         description: featherless.ai
         title: Featherless AI
+      gateway-ai:
+        description: 自訂 OpenAI 相容閘道
+        title: Gateway AI
       lm-studio:
         description: lmstudio.ai
         title: LM Studio

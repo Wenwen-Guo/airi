@@ -709,6 +709,9 @@ pages:
       featherless:
         description: featherless.ai
         title: Featherless AI
+      gateway-ai:
+        description: Puerta de enlace compatible con OpenAI personalizada
+        title: Gateway AI
       lm-studio:
         description: lmstudio.ai
         title: LM Studio

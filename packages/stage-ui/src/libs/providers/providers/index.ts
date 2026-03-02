@@ -1,5 +1,4 @@
-import './openai'
-// Only OpenAI is enabled for Chat service source; uncomment to restore others.
+// import './openai'
 // import './openai-compatible'
 // import './n1n'
 // import './openrouter-ai'
@@ -22,6 +21,7 @@ import './openai'
 // import './modelscope'
 // import './ollama'
 // import './cloudflare-workers-ai'
+import './gateway-ai'
 
 export {
   getDefinedProvider,
