@@ -1,34 +1,62 @@
 <script setup lang="ts">
-import type { OAuthProvider } from '../../libs/auth'
-
-import { Button } from '@proj-airi/ui'
+import { Button, Input } from '@proj-airi/ui'
 import { useResizeObserver, useScreenSafeArea } from '@vueuse/core'
 import { DrawerContent, DrawerHandle, DrawerOverlay, DrawerPortal, DrawerRoot } from 'vaul-vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 
-import { signIn } from '../../libs/auth'
+import { useAuthStore } from '../../stores/auth'
 
 const open = defineModel<boolean>('open', { required: true })
 
 const screenSafeArea = useScreenSafeArea()
 useResizeObserver(document.documentElement, () => screenSafeArea.update())
 
-const loading = ref<Record<OAuthProvider, boolean>>({
-  google: false,
-  github: false,
-})
+const username = ref('')
+const password = ref('')
+const loading = ref(false)
 
-async function handleSignIn(provider: OAuthProvider) {
-  loading.value[provider] = true
-  try {
-    await signIn(provider)
+const authStore = useAuthStore()
+
+// 之前的第三方登录入口先按需求注释掉
+// import type { OAuthProvider } from '../../libs/auth'
+// import { signIn } from '../../libs/auth'
+// const oauthLoading = ref<Record<OAuthProvider, boolean>>({
+//   google: false,
+//   github: false,
+// })
+// async function handleSignIn(provider: OAuthProvider) {
+//   oauthLoading.value[provider] = true
+//   try {
+//     await signIn(provider)
+//   }
+//   catch (error) {
+//     toast.error(error instanceof Error ? error.message : 'An unknown error occurred')
+//   }
+//   finally {
+//     oauthLoading.value[provider] = false
+//   }
+// }
+
+async function handleLocalLogin() {
+  if (!username.value || !password.value) {
+    toast.error('请输入账号和密码')
+    return
   }
-  catch (error) {
-    toast.error(error instanceof Error ? error.message : 'An unknown error occurred')
+
+  loading.value = true
+  try {
+    const ok = authStore.loginWithPassword(username.value, password.value)
+    if (!ok) {
+      toast.error('账号或密码错误')
+      return
+    }
+
+    toast.success('登录成功')
+    open.value = false
   }
   finally {
-    loading.value[provider] = false
+    loading.value = false
   }
 }
 </script>
@@ -43,29 +71,32 @@ async function handleSignIn(provider: OAuthProvider) {
       >
         <div class="px-6 pt-2">
           <DrawerHandle class="mb-6" />
-          <div class="mb-6 text-2xl font-bold">
-            Sign in
+          <div class="mb-4 text-2xl font-bold">
+            本地登录
           </div>
-          <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-3">
+            <Input
+              v-model="username"
+              type="text"
+              class="w-full"
+              placeholder="账号：admin"
+            />
+            <Input
+              v-model="password"
+              type="password"
+              class="w-full"
+              placeholder="密码：admin123"
+            />
             <Button
-              :class="['w-full', 'py-4', 'flex', 'items-center', 'justify-center', 'gap-3', 'text-lg', 'rounded-2xl']"
-              :loading="loading.google"
-              @click="handleSignIn('google')"
+              :class="['w-full', 'py-3', 'flex', 'items-center', 'justify-center', 'gap-2', 'text-base', 'rounded-2xl']"
+              :loading="loading"
+              @click="handleLocalLogin"
             >
-              <div v-if="!loading.google" class="i-simple-icons-google text-xl" />
-              <span>Sign in with Google</span>
-            </Button>
-            <Button
-              :class="['w-full', 'py-4', 'flex', 'items-center', 'justify-center', 'gap-3', 'text-lg', 'rounded-2xl']"
-              :loading="loading.github"
-              @click="handleSignIn('github')"
-            >
-              <div v-if="!loading.github" class="i-simple-icons-github text-xl" />
-              <span>Sign in with GitHub</span>
+              <span>登录</span>
             </Button>
           </div>
-          <div class="mt-10 pb-2 text-center text-xs text-gray-400">
-            By continuing, you agree to our <a href="#" class="underline">Terms</a> and <a href="#" class="underline">Privacy Policy</a>.
+          <div class="mt-6 pb-2 text-center text-xs text-gray-400">
+            使用本地账号登录（admin / admin123），不再访问远程服务器。
           </div>
         </div>
       </DrawerContent>

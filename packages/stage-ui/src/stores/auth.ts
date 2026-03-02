@@ -3,27 +3,56 @@ import type { Session, User } from 'better-auth'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { fetchSession } from '../libs/auth'
-
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User>()
   const session = ref<Session>()
-  const isAuthenticated = computed(() => !!user.value && !!session.value)
+
+  // 本地登录：只要有 user 即认为已登录
+  const isAuthenticated = computed(() => !!user.value)
   const userId = computed(() => user.value?.id ?? 'local')
 
   const isLoginOpen = ref(false)
 
-  const initialized = ref(false)
-  const initialize = () => {
-    if (initialized.value)
-      return
+  // 之前通过远程接口自动获取会话的逻辑，按需求先注释掉
+  // import { fetchSession } from '../libs/auth'
+  // const initialized = ref(false)
+  // const initialize = () => {
+  //   if (initialized.value)
+  //     return
+  //
+  //   fetchSession().catch(() => {})
+  //
+  //   initialized.value = true
+  // }
+  //
+  // initialize()
 
-    fetchSession().catch(() => {})
+  function loginWithPassword(username: string, password: string) {
+    const valid = username === 'admin' && password === 'admin123'
+    if (!valid)
+      return false
 
-    initialized.value = true
+    // 本地假用户信息，强行断言到 User / Session 类型
+    user.value = {
+      id: 'admin',
+      name: 'Admin',
+      email: 'admin@example.com',
+    } as unknown as User
+
+    session.value = {
+      id: 'local-session',
+      userId: 'admin',
+    } as unknown as Session
+
+    isLoginOpen.value = false
+    return true
   }
 
-  initialize()
+  function signOutLocal() {
+    user.value = undefined
+    session.value = undefined
+    isLoginOpen.value = true
+  }
 
   return {
     user,
@@ -31,5 +60,8 @@ export const useAuthStore = defineStore('auth', () => {
     session,
     isAuthenticated,
     isLoginOpen,
+
+    loginWithPassword,
+    signOutLocal,
   }
 })
