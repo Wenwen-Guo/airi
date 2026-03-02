@@ -21,26 +21,7 @@ const providerId = route.params.providerId as string
 const providersStore = useProvidersStore()
 const { providers } = storeToRefs(providersStore) as { providers: RemovableRef<Record<string, any>> }
 
-// Define computed properties for credentials
-const apiKey = computed({
-  get: () => providers.value[providerId]?.apiKey || '',
-  set: (value) => {
-    if (!providers.value[providerId])
-      providers.value[providerId] = {}
-    providers.value[providerId].apiKey = value
-  },
-})
-
-const baseUrl = computed({
-  get: () => providers.value[providerId]?.baseUrl || '',
-  set: (value) => {
-    if (!providers.value[providerId])
-      providers.value[providerId] = {}
-    providers.value[providerId].baseUrl = value
-  },
-})
-
-// Use the composable to get validation logic and state
+// Use the composable to get validation logic and state (providerMetadata needed for defaultOptions fallback)
 const {
   t,
   router,
@@ -51,6 +32,27 @@ const {
   handleResetSettings,
   forceValid,
 } = useProviderValidation(providerId)
+
+const defaultOptions = () => providerMetadata.value?.defaultOptions?.() as Record<string, unknown> | undefined
+
+// Define computed properties for credentials; fallback to defaultOptions (e.g. env vars) when stored value is empty
+const apiKey = computed({
+  get: () => (providers.value[providerId]?.apiKey ?? defaultOptions()?.apiKey ?? '') as string,
+  set: (value) => {
+    if (!providers.value[providerId])
+      providers.value[providerId] = {}
+    providers.value[providerId].apiKey = value
+  },
+})
+
+const baseUrl = computed({
+  get: () => (providers.value[providerId]?.baseUrl ?? defaultOptions()?.baseUrl ?? '') as string,
+  set: (value) => {
+    if (!providers.value[providerId])
+      providers.value[providerId] = {}
+    providers.value[providerId].baseUrl = value
+  },
+})
 </script>
 
 <template>

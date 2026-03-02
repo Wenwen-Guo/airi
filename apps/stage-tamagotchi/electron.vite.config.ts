@@ -39,6 +39,9 @@ export default defineConfig({
     // https://github.com/alex8088/electron-vite/issues/99#issuecomment-1862671727
     base: './',
 
+    // NOTICE: 默认从 apps/stage-tamagotchi 读 .env；改为 monorepo 根目录，使根目录 .env 中的 VITE_* 对 renderer 生效
+    envDir: resolve(join(import.meta.dirname, '..', '..')),
+
     build: {
       rolldownOptions: {
         input: {
