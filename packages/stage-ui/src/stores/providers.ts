@@ -66,6 +66,17 @@ const ALIYUN_NLS_REGIONS = [
 
 type AliyunNlsRegion = typeof ALIYUN_NLS_REGIONS[number]
 
+// Environment defaults for Volcengine (shared across Speech & Transcription)
+const ENV_VOLCENGINE_API_KEY = import.meta.env.VITE_VOLCENGINE_API_KEY as string | undefined
+const ENV_VOLCENGINE_APP_ID = import.meta.env.VITE_VOLCENGINE_APP_ID as string | undefined
+const ENV_VOLCENGINE_BASE_URL = import.meta.env.VITE_VOLCENGINE_BASE_URL as string | undefined
+const ENV_VOLCENGINE_TRANSCRIPTION_MODEL = import.meta.env.VITE_VOLCENGINE_TRANSCRIPTION_MODEL as string | undefined
+
+console.log('ENV_VOLCENGINE_API_KEY',ENV_VOLCENGINE_API_KEY);
+console.log('ENV_VOLCENGINE_APP_ID',ENV_VOLCENGINE_APP_ID);
+console.log('ENV_VOLCENGINE_BASE_URL',ENV_VOLCENGINE_BASE_URL);
+console.log('ENV_VOLCENGINE_TRANSCRIPTION_MODEL',ENV_VOLCENGINE_TRANSCRIPTION_MODEL);
+
 export interface ProviderMetadata {
   id: string
   order?: number
@@ -1219,9 +1230,21 @@ export const useProvidersStore = defineStore('providers', () => {
       description: 'volcengine.com',
       iconColor: 'i-lobe-icons:volcengine',
       defaultOptions: () => ({
-        baseUrl: 'https://unspeech.hyp3r.link/v1/',
+        apiKey: ENV_VOLCENGINE_API_KEY ?? '',
+        baseUrl: ENV_VOLCENGINE_BASE_URL ?? 'https://unspeech.hyp3r.link/v1/',
+        app: {
+          appId: ENV_VOLCENGINE_APP_ID ?? '',
+        },
       }),
-      createProvider: async config => createUnVolcengine((config.apiKey as string).trim(), (config.baseUrl as string).trim()),
+      createProvider: async (config) => {
+        const apiKey = (typeof config.apiKey === 'string' && config.apiKey.trim())
+          || ENV_VOLCENGINE_API_KEY
+          || ''
+        const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
+          || ENV_VOLCENGINE_BASE_URL
+          || 'https://unspeech.hyp3r.link/v1/'
+        return createUnVolcengine(apiKey, baseUrl)
+      },
       capabilities: {
         listVoices: async (config) => {
           const provider = createUnVolcengine((config.apiKey as string).trim(), (config.baseUrl as string).trim()) as VoiceProviderWithExtraOptions<UnVolcengineOptions>
@@ -1256,25 +1279,54 @@ export const useProvidersStore = defineStore('providers', () => {
       },
       validators: {
         validateProviderConfig: (config) => {
+          const apiKeyFromConfig = typeof config.apiKey === 'string' ? config.apiKey.trim() : ''
+          const baseUrlFromConfig = typeof config.baseUrl === 'string' ? config.baseUrl.trim() : ''
+          const appIdFromConfig = (config.app as any)?.appId as string | undefined
+
+          const apiKey = apiKeyFromConfig || ENV_VOLCENGINE_API_KEY || ''
+          const baseUrl = baseUrlFromConfig || ENV_VOLCENGINE_BASE_URL || ''
+          const appId = (appIdFromConfig && appIdFromConfig.trim()) || ENV_VOLCENGINE_APP_ID || ''
+
           const errors = [
-            !config.apiKey && new Error('API key is required.'),
-            !config.baseUrl && new Error('Base URL is required.'),
-            !((config.app as any)?.appId) && new Error('App ID is required.'),
+            !apiKey && new Error('API key is required.'),
+            !baseUrl && new Error('Base URL is required.'),
+            !appId && new Error('App ID is required.'),
           ].filter(Boolean)
 
-          const res = baseUrlValidator.value(config.baseUrl)
-          if (res) {
-            return res
+          if (baseUrl) {
+            const res = baseUrlValidator.value(baseUrl)
+            if (res)
+              return res
           }
 
           return {
             errors,
             reason: errors.filter(e => e).map(e => String(e)).join(', ') || '',
-            valid: !!config.apiKey && !!config.baseUrl && !!config.app && !!(config.app as any).appId,
+            valid: !!apiKey && !!baseUrl && !!appId,
           }
         },
       },
     },
+    'volcengine-audio-transcription': buildOpenAICompatibleProvider({
+      id: 'volcengine-audio-transcription',
+      name: 'Volcengine',
+      nameKey: 'settings.pages.providers.provider.volcengine.title',
+      descriptionKey: 'settings.pages.providers.provider.volcengine.description',
+      icon: 'i-lobe-icons:volcengine',
+      description: 'volcengine.com',
+      category: 'transcription',
+      tasks: ['speech-to-text', 'automatic-speech-recognition', 'asr', 'stt'],
+      defaultBaseUrl: ENV_VOLCENGINE_BASE_URL,
+      creator: createOpenAI,
+      capabilities: {
+        // NOTICE: Volcengine transcription models are not discoverable via a standard
+        // OpenAI-style /v1/models endpoint. Users should enter model ids manually.
+        // We intentionally return an empty list here to avoid mixing in chat models.
+        listModels: async () => {
+          return []
+        },
+      },
+    }),
     'comet-api-speech': buildOpenAICompatibleProvider({
       id: 'comet-api-speech',
       name: 'CometAPI Speech',
@@ -1696,6 +1748,19 @@ export const useProvidersStore = defineStore('providers', () => {
   function getDefaultProviderConfig(providerId: string) {
     const metadata = providerMetadata[providerId]
     const defaultOptions = metadata?.defaultOptions?.() || {}
+
+    // Pre-fill Volcengine credentials/model from environment variables;
+    // users can still override them in the UI if needed.
+    if (providerId === 'volcengine-audio-transcription') {
+      const baseUrlFromDefaults = (defaultOptions as any).baseUrl as string | undefined
+      return {
+        ...defaultOptions,
+        apiKey: ENV_VOLCENGINE_API_KEY ?? '',
+        baseUrl: baseUrlFromDefaults ?? ENV_VOLCENGINE_BASE_URL ?? '',
+        model: ENV_VOLCENGINE_TRANSCRIPTION_MODEL ?? (defaultOptions as any).model ?? '',
+      }
+    }
+
     return {
       ...defaultOptions,
       ...(Object.prototype.hasOwnProperty.call(defaultOptions, 'baseUrl') ? {} : { baseUrl: '' }),
@@ -1704,9 +1769,35 @@ export const useProvidersStore = defineStore('providers', () => {
 
   // Initialize provider configurations
   function initializeProvider(providerId: string) {
-    if (!providerCredentials.value[providerId]) {
+    const existingConfig = providerCredentials.value[providerId]
+
+    if (!existingConfig) {
       providerCredentials.value[providerId] = getDefaultProviderConfig(providerId)
     }
+    else if (providerId === 'volcengine' || providerId === 'volcengine-audio-transcription') {
+      // If Volcengine env vars are set, backfill missing fields into existing config
+      const updatedConfig = { ...existingConfig }
+
+      if (!updatedConfig.apiKey && ENV_VOLCENGINE_API_KEY)
+        updatedConfig.apiKey = ENV_VOLCENGINE_API_KEY
+
+      if (!updatedConfig.baseUrl && ENV_VOLCENGINE_BASE_URL)
+        updatedConfig.baseUrl = ENV_VOLCENGINE_BASE_URL
+
+      if (providerId === 'volcengine-audio-transcription' && !updatedConfig.model && ENV_VOLCENGINE_TRANSCRIPTION_MODEL)
+        updatedConfig.model = ENV_VOLCENGINE_TRANSCRIPTION_MODEL
+
+      if (providerId === 'volcengine') {
+        const appConfig = (updatedConfig.app as any) || {}
+        if (!appConfig.appId && ENV_VOLCENGINE_APP_ID) {
+          appConfig.appId = ENV_VOLCENGINE_APP_ID
+          updatedConfig.app = appConfig
+        }
+      }
+
+      providerCredentials.value[providerId] = updatedConfig
+    }
+
     if (!providerRuntimeState.value[providerId]) {
       providerRuntimeState.value[providerId] = {
         isConfigured: false,
@@ -2006,8 +2097,12 @@ export const useProvidersStore = defineStore('providers', () => {
     )
   })
 
+  // Only Volcengine is shown for Transcription (STT); remove filter to restore all transcription providers.
+  const ALLOWED_TRANSCRIPTION_PROVIDER_IDS = ['volcengine-audio-transcription']
   const allAudioTranscriptionProvidersMetadata = computed(() => {
-    return availableProvidersMetadata.value.filter(metadata => metadata.category === 'transcription')
+    return availableProvidersMetadata.value.filter(
+      metadata => metadata.category === 'transcription' && ALLOWED_TRANSCRIPTION_PROVIDER_IDS.includes(metadata.id),
+    )
   })
 
   const configuredChatProvidersMetadata = computed(() => {
