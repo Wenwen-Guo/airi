@@ -16,7 +16,18 @@ export const useOnboardingStore = defineStore('onboarding', () => {
 
   // Check if any essential provider is configured
   const hasEssentialProviderConfigured = computed(() => {
-    const essentialProviders = ['openai', 'anthropic', 'google-generative-ai', 'openrouter-ai', 'ollama', 'deepseek', 'openai-compatible']
+    // 将 gateway-ai 视为“核心服务来源”，这样只要网关已配置，
+    // 首次进入应用时就不会再弹出“选择第一个服务源”的向导。
+    const essentialProviders = [
+      'openai',
+      'anthropic',
+      'google-generative-ai',
+      'openrouter-ai',
+      'ollama',
+      'deepseek',
+      'openai-compatible',
+      'gateway-ai',
+    ]
     return essentialProviders.some(providerId => providersStore.configuredProviders[providerId])
   })
 

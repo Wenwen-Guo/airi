@@ -27,7 +27,7 @@ function initializeForm() {
 
   const defaultOptions = provider.defaultOptions?.() || {}
   baseUrl.value = (defaultOptions as any)?.baseUrl || ''
-  apiKey.value = (defaultOptions as any)?.apiKey || ''
+  // apiKey.value = (defaultOptions as any)?.apiKey || ''
   accountId.value = (defaultOptions as any)?.accountId || ''
 
   // Reset validation
@@ -47,9 +47,14 @@ watch([apiKey, baseUrl, accountId], () => {
 
 // Computed properties
 const needsApiKey = computed(() => {
-  if (!context.selectedProvider.value)
+  const providerId = context.selectedProvider.value?.id
+  if (!providerId)
     return false
-  return context.selectedProvider.value.id !== 'ollama' && context.selectedProvider.value.id !== 'player2'
+
+  // Providers that do NOT require API key during onboarding
+  const noApiKeyProviders = ['ollama', 'player2', 'gateway-ai']
+
+  return !noApiKeyProviders.includes(providerId)
 })
 
 const needsBaseUrl = computed(() => {
@@ -173,7 +178,7 @@ initializeForm()
       <div h-5 w-5 />
     </div>
     <div v-if="context.selectedProvider.value" flex-1 overflow-y-auto space-y-4>
-      <Callout label="Keep your API keys and credentials safe!" theme="violet">
+      <!-- <Callout label="Keep your API keys and credentials safe!" theme="violet">
         <div>
           <div>
             AIRI is running pure locally in your browser, and we will never steal your credentials for AI / LLM providers. But keep in mind that your API keys are sensitive information. Make sure to keep them safe and do not share them with anyone.
@@ -184,10 +189,10 @@ initializeForm()
             </div>, if you want to check how we handle your credentials, feel free to inspect our code.
           </div>
         </div>
-      </Callout>
+      </Callout> -->
       <div class="space-y-4">
         <!-- API Key Input -->
-        <div v-if="needsApiKey">
+        <!-- <div v-if="needsApiKey">
           <FieldInput
             v-model="apiKey"
             :placeholder="getApiKeyPlaceholder(context.selectedProvider.value.id)"
@@ -196,7 +201,7 @@ initializeForm()
             description="Enter your API key for the selected provider."
             required
           />
-        </div>
+        </div> -->
 
         <!-- Base URL Input -->
         <div v-if="needsBaseUrl">

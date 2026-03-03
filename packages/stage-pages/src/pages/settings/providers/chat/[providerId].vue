@@ -62,7 +62,7 @@ const baseUrl = computed({
     :on-back="() => router.back()"
   >
     <ProviderSettingsContainer>
-      <ProviderBasicSettings
+      <!-- <ProviderBasicSettings
         :title="t('settings.pages.providers.common.section.basic.title')"
         :description="t('settings.pages.providers.common.section.basic.description')"
         :on-reset="handleResetSettings"
@@ -72,7 +72,7 @@ const baseUrl = computed({
           :provider-name="providerMetadata?.localizedName"
           placeholder="sk-..."
         />
-      </ProviderBasicSettings>
+      </ProviderBasicSettings> -->
 
       <ProviderAdvancedSettings :title="t('settings.pages.providers.common.section.advanced.title')">
         <ProviderBaseUrlInput
