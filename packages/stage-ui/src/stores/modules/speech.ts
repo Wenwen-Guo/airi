@@ -178,6 +178,18 @@ export const useSpeechStore = defineStore('speech', () => {
     voice: string,
     providerConfig: Record<string, any> = {},
   ): Promise<ArrayBuffer> {
+    const custom = (provider as any).__customGenerateSpeech as
+      | ((options: { model: string, input: string, voice: string, providerConfig: Record<string, any> }) => Promise<ArrayBuffer>)
+      | undefined
+
+    if (typeof custom === 'function') {
+      return await custom({
+        model,
+        input,
+        voice,
+        providerConfig,
+      })
+    }    
     const response = await generateSpeech({
       ...provider.speech(model, {
         ...providerConfig,

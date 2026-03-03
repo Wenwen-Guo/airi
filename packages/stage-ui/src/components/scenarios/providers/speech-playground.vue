@@ -32,7 +32,7 @@ const errorMessage = ref('')
 const audioPlayer = ref<HTMLAudioElement | null>(null)
 const useSSML = ref(false)
 const ssmlText = ref('')
-const selectedVoice = ref('')
+const selectedVoice = ref('zh_male_lanxiaoyang_mars_bigtts')
 
 // Watch for changes in available voices
 watch(
@@ -67,7 +67,8 @@ async function handleGenerateTestSpeech() {
     }
 
     const input = useSSML.value ? ssmlText.value : testText.value
-
+    console.log('selectedVoice.value',selectedVoice.value);
+    
     const response = await props.generateSpeech(input, selectedVoice.value, useSSML.value)
 
     // Convert the response to a blob and create an object URL
@@ -163,13 +164,13 @@ defineExpose({
         />
       </template>
 
-      <FieldSelect
+      <!-- <FieldSelect
         v-model="selectedVoice"
         :options="voiceOptions"
         :label="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.label')"
         :description="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.description')"
         layout="horizontal"
-      />
+      /> -->
 
       <!-- Playground actions -->
       <button

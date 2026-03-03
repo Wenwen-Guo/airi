@@ -14,7 +14,6 @@ import type {
   UnDeepgramOptions,
   UnElevenLabsOptions,
   UnMicrosoftOptions,
-  UnVolcengineOptions,
   VoiceProviderWithExtraOptions,
 } from 'unspeech'
 
@@ -40,7 +39,6 @@ import {
   createUnDeepgram,
   createUnElevenLabs,
   createUnMicrosoft,
-  createUnVolcengine,
   listVoices,
 } from 'unspeech'
 import { computed, ref, watch } from 'vue'
@@ -72,6 +70,7 @@ const ENV_VOLCENGINE_APP_ID = import.meta.env.VITE_VOLCENGINE_APP_ID as string |
 const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
 const ENV_VOLCENGINE_BASE_URL = import.meta.env.VITE_VOLCENGINE_BASE_URL as string | undefined
 const ENV_VOLCENGINE_TRANSCRIPTION_MODEL = import.meta.env.VITE_VOLCENGINE_TRANSCRIPTION_MODEL as string | undefined
+const ENV_VOLCENGINE_SPEECH_VOICE_ID = import.meta.env.VITE_VOLCENGINE_SPEECH_VOICE_ID as string | undefined
 
 console.log('ENV_VOLCENGINE_API_KEY',ENV_VOLCENGINE_API_KEY);
 console.log('ENV_VOLCENGINE_APP_ID',ENV_VOLCENGINE_APP_ID);
@@ -1237,6 +1236,7 @@ export const useProvidersStore = defineStore('providers', () => {
         app: {
           appId: ENV_VOLCENGINE_APP_ID ?? '',
         },
+        voiceId: ENV_VOLCENGINE_SPEECH_VOICE_ID ?? '',
       }),
       createProvider: async (config) => {
         const apiKey = (typeof config.apiKey === 'string' && config.apiKey.trim())
@@ -1244,26 +1244,107 @@ export const useProvidersStore = defineStore('providers', () => {
           || ''
         const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
           || ENV_VOLCENGINE_SPEECH_BASE_URL
-        return createUnVolcengine(apiKey, baseUrl)
+        const appConfig = (config.app as any) || {}
+        const appId = (typeof appConfig.appId === 'string' && appConfig.appId.trim())
+          || ENV_VOLCENGINE_APP_ID
+          || ''
+
+        if (!apiKey || !baseUrl || !appId) {
+          throw new Error('Volcengine configuration is incomplete. Please set API key, base URL, and App ID.')
+        }
+
+        const provider: SpeechProvider = {
+          speech: (model: string, _extra?: Record<string, unknown>) => {
+            // The generic generateSpeech helper will not be used for Volcengine.
+            // We still return a minimal shape for compatibility.
+            return {
+              baseURL: baseUrl,
+              model,
+            }
+          },
+        }
+
+        ;(provider as any).__customGenerateSpeech = async (options: {
+          model: string
+          input: string
+          voice: string
+          providerConfig: Record<string, any>
+        }): Promise<ArrayBuffer> => {
+          const resolvedApiKey = (typeof options.providerConfig.apiKey === 'string' && options.providerConfig.apiKey.trim())
+            || apiKey
+          const resolvedBaseUrl = (typeof options.providerConfig.baseUrl === 'string' && options.providerConfig.baseUrl.trim())
+            || baseUrl
+          const resolvedAppId = (options.providerConfig.app as any)?.appId as string | undefined || appId
+
+          if (!resolvedApiKey || !resolvedBaseUrl || !resolvedAppId) {
+            throw new Error('Volcengine configuration is incomplete at runtime. Please check API key, base URL, and App ID.')
+          }
+
+          const speedRatio = (options.providerConfig.audio as any)?.speedRatio ?? 1.0
+
+          const url = resolvedBaseUrl
+          const payload = {
+            app: {
+              appid: resolvedAppId,
+            },
+            user: {
+              uid: 'airi',
+            },
+            audio: {
+              voice_type: options.voice,
+              encoding: 'mp3',
+              sample_rate: 24000,
+              speed_ratio: speedRatio,
+            },
+            request: {
+              reqid: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            },
+            text: {
+              input: options.input,
+              encoding: 'utf-8',
+            },
+          }
+
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Api-Key': resolvedApiKey,
+            },
+            body: JSON.stringify(payload),
+          })
+
+          if (!response.ok) {
+            const errorText = await response.text().catch(() => '')
+            throw new Error(`Volcengine TTS request failed: ${response.status} ${response.statusText} ${errorText}`)
+          }
+
+          // NOTICE: Depending on OpenSpeech configuration the response may be raw audio
+          // or a JSON envelope with base64 audio. Here we assume raw audio bytes.
+          // Adjust parsing here if your account returns JSON instead.
+          const buffer = await response.arrayBuffer()
+          return buffer
+        }
+
+        return provider
       },
       capabilities: {
         listVoices: async (config) => {
-          const provider = createUnVolcengine((config.apiKey as string).trim(), (config.baseUrl as string).trim()) as VoiceProviderWithExtraOptions<UnVolcengineOptions>
+          const voiceIdFromConfig = (config as any).voiceId as string | undefined
+          const voiceId = (voiceIdFromConfig && voiceIdFromConfig.trim())
+            || (ENV_VOLCENGINE_SPEECH_VOICE_ID && ENV_VOLCENGINE_SPEECH_VOICE_ID.trim())
+            || 'default'
 
-          const voices = await listVoices({
-            ...provider.voice(),
-          })
-
-          return voices.map((voice) => {
-            return {
-              id: voice.id,
-              name: voice.name,
-              provider: 'volcano-engine',
-              previewURL: voice.preview_audio_url,
-              languages: voice.languages,
-              gender: voice.labels?.gender,
-            }
-          })
+          return [
+            {
+              id: voiceId,
+              name: voiceId,
+              provider: 'volcengine',
+              previewURL: '',
+              languages: [{ code: 'zh', title: 'Chinese' }],
+              gender: 'neutral',
+            },
+          ]
         },
         listModels: async () => {
           return [
@@ -1782,8 +1863,12 @@ export const useProvidersStore = defineStore('providers', () => {
       if (!updatedConfig.apiKey && ENV_VOLCENGINE_API_KEY)
         updatedConfig.apiKey = ENV_VOLCENGINE_API_KEY
 
-      if (!updatedConfig.baseUrl && ENV_VOLCENGINE_BASE_URL)
-        updatedConfig.baseUrl = ENV_VOLCENGINE_BASE_URL
+      if (!updatedConfig.baseUrl) {
+        if (providerId === 'volcengine' && ENV_VOLCENGINE_SPEECH_BASE_URL)
+          updatedConfig.baseUrl = ENV_VOLCENGINE_SPEECH_BASE_URL
+        else if (providerId === 'volcengine-audio-transcription' && ENV_VOLCENGINE_BASE_URL)
+          updatedConfig.baseUrl = ENV_VOLCENGINE_BASE_URL
+      }
 
       if (providerId === 'volcengine-audio-transcription' && !updatedConfig.model && ENV_VOLCENGINE_TRANSCRIPTION_MODEL)
         updatedConfig.model = ENV_VOLCENGINE_TRANSCRIPTION_MODEL
