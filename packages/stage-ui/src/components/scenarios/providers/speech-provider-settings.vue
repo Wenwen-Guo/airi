@@ -17,14 +17,19 @@ import {
 import { useSpeechStore } from '../../../stores/modules/speech'
 import { useProvidersStore } from '../../../stores/providers'
 
-const props = defineProps<{
-  providerId: string
-  // Default model to use if not specified in provider settings
-  defaultModel?: string
-  // Additional provider-specific settings
-  additionalSettings?: Record<string, any>
-  placeholder?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    providerId: string
+    // Default model to use if not specified in provider settings
+    defaultModel?: string
+    // Additional provider-specific settings
+    additionalSettings?: Record<string, any>
+    placeholder?: string
+    /** 为 false 时不展示 API Key 输入框（凭证由后端代理携带，仅需 Base URL） */
+    showApiKeyField?: boolean
+  }>(),
+  { showApiKeyField: true },
+)
 
 // Expose slots and emit events to allow customization
 defineSlots<{
@@ -135,7 +140,12 @@ function handleResetVoiceSettings() {
           :description="t('settings.pages.providers.common.section.basic.description')"
           :on-reset="handleResetVoiceSettings"
         >
-          <ProviderApiKeyInput v-model="apiKey" :provider-name="providerMetadata?.localizedName" :placeholder="props.placeholder || 'API Key'" />
+          <ProviderApiKeyInput
+            v-if="showApiKeyField"
+            v-model="apiKey"
+            :provider-name="providerMetadata?.localizedName"
+            :placeholder="props.placeholder || 'API Key'"
+          />
           <!-- Slot for provider-specific basic settings -->
           <slot name="basic-settings" />
         </ProviderBasicSettings>

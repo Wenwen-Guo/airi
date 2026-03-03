@@ -4,13 +4,10 @@ import { z } from 'zod'
 import { createOpenAICompatibleValidators } from '../../validators/openai-compatible'
 import { defineProvider } from '../registry'
 
-const ENV_GATEWAY_AI_API_KEY = import.meta.env.VITE_GATEWAY_AI_API_KEY as string | undefined
 const ENV_GATEWAY_AI_BASE_URL = import.meta.env.VITE_GATEWAY_AI_BASE_URL as string | undefined
 
+// API Key 由后端代理携带，前端仅配置 Base URL，不展示 API Key 输入框
 const gatewayAIConfigSchema = z.object({
-  apiKey: z
-    .string('API Key')
-    .default(ENV_GATEWAY_AI_API_KEY ?? ''),
   baseUrl: z
     .string('Base URL')
     .default(ENV_GATEWAY_AI_BASE_URL ?? ''),
@@ -28,12 +25,6 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
   icon: 'i-lobe-icons:openai',
 
   createProviderConfig: ({ t }) => gatewayAIConfigSchema.extend({
-    apiKey: gatewayAIConfigSchema.shape.apiKey.meta({
-      labelLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.api-key.label'),
-      descriptionLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.api-key.description'),
-      placeholderLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.api-key.placeholder'),
-      type: 'password',
-    }),
     baseUrl: gatewayAIConfigSchema.shape.baseUrl.meta({
       labelLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.base-url.label'),
       descriptionLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.base-url.description'),
@@ -41,19 +32,19 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
     }),
   }),
   createProvider(config) {
-    const apiKey = (config.apiKey?.trim() || ENV_GATEWAY_AI_API_KEY) ?? ''
     const baseUrl = (config.baseUrl?.trim() || ENV_GATEWAY_AI_BASE_URL) ?? ''
-    return createOpenAI(apiKey, baseUrl)
+    return createOpenAI('', baseUrl)
   },
 
   validationRequiredWhen(config) {
-    const apiKey = config.apiKey?.trim() || ENV_GATEWAY_AI_API_KEY
     const baseUrl = config.baseUrl?.trim() || ENV_GATEWAY_AI_BASE_URL
-    return !!apiKey && !!baseUrl
+    // 只要 Base URL 存在就触发校验，API Key 由后端代理处理
+    return !!baseUrl
   },
   validators: {
     ...createOpenAICompatibleValidators({
       checks: ['connectivity', 'model_list', 'chat_completions'],
+      requireApiKey: false,
     }),
   },
 })

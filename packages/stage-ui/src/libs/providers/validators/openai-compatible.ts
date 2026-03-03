@@ -92,9 +92,16 @@ async function pickValidationModel<TConfig extends { apiKey?: string | null, bas
 export function createOpenAICompatibleValidators<TConfig extends { apiKey?: string, baseUrl?: string }>(options?: {
   checks?: OpenAICompatibleValidationCheck[]
   additionalHeaders?: Record<string, string>
+  /**
+   * Whether an API key is required for validation.
+   * Some proxy backends (e.g. custom gateways) may embed credentials server-side
+   * and only require a base URL from the client.
+   */
+  requireApiKey?: boolean
 }): ProviderDefinition<TConfig>['validators'] {
   const checks = options?.checks ?? ['connectivity', 'model_list', 'chat_completions']
   const additionalHeaders = options?.additionalHeaders
+  const requireApiKey = options?.requireApiKey ?? true
 
   interface ChatCheckResult {
     connectivityOk: boolean
@@ -200,7 +207,7 @@ export function createOpenAICompatibleValidators<TConfig extends { apiKey?: stri
       const apiKey = typeof config.apiKey === 'string' ? config.apiKey.trim() : ''
       const baseUrl = (config.baseUrl as string | URL | undefined) instanceof URL ? config.baseUrl?.toString() : (typeof config.baseUrl === 'string' ? config.baseUrl.trim() : '')
 
-      if (!apiKey)
+      if (requireApiKey && !apiKey)
         errors.push({ error: new Error('API key is required.') })
       if (!baseUrl)
         errors.push({ error: new Error('Base URL is required.') })

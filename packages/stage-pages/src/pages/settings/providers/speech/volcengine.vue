@@ -6,7 +6,7 @@ import {
 } from '@proj-airi/stage-ui/components'
 import { useSpeechStore } from '@proj-airi/stage-ui/stores/modules/speech'
 import { useProvidersStore } from '@proj-airi/stage-ui/stores/providers'
-import { FieldInput, FieldRange } from '@proj-airi/ui'
+import { FieldRange } from '@proj-airi/ui'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -21,21 +21,8 @@ const providersStore = useProvidersStore()
 const { providers } = storeToRefs(providersStore)
 const { t } = useI18n()
 
-// Additional settings specific to Volcengine (appId)
-const appId = computed({
-  get: () => (providers.value[providerId]?.app as any)?.appId as string | undefined || '',
-  set: (value) => {
-    if (!providers.value[providerId])
-      providers.value[providerId] = {}
-
-    providers.value[providerId].app = {
-      appId: value,
-    }
-  },
-})
-
-// Check if API key is configured
-const apiKeyConfigured = computed(() => !!providers.value[providerId]?.apiKey)
+// 凭证由后端代理携带，仅需 Base URL 即视为已配置，无需填写 API Key / App ID
+const apiKeyConfigured = computed(() => !!providers.value[providerId]?.baseUrl)
 
 // Get available voices for Volcengine
 const availableVoices = computed(() => {
@@ -86,7 +73,7 @@ watch(speedRatio, async () => {
   (providerConfig.audio as any).speedRatio = speedRatio.value
 })
 
-watch([providers, appId], async () => {
+watch(providers, async () => {
   const providerConfig = providersStore.getProviderConfig(providerId)
   const providerMetadata = providersStore.getProviderMetadata(providerId)
   if (await providerMetadata.validators.validateProviderConfig(providerConfig)) {
@@ -97,6 +84,7 @@ watch([providers, appId], async () => {
   }
 }, {
   immediate: true,
+  deep: true,
 })
 </script>
 
@@ -104,19 +92,8 @@ watch([providers, appId], async () => {
   <SpeechProviderSettings
     :provider-id="providerId"
     :default-model="defaultModel"
+    :show-api-key-field="false"
   >
-    <!-- Voice settings specific to ElevenLabs -->
-    <template #basic-settings>
-      <div flex="~ col gap-4">
-        <FieldInput
-          v-model="appId"
-          :label="t('settings.pages.providers.provider.volcengine.fields.field.appId.label')"
-          :description="t('settings.pages.providers.provider.volcengine.fields.field.appId.description')"
-          required
-        />
-      </div>
-    </template>
-
     <template #voice-settings>
       <!-- Speed control - common to most providers -->
       <FieldRange

@@ -65,18 +65,10 @@ const ALIYUN_NLS_REGIONS = [
 type AliyunNlsRegion = typeof ALIYUN_NLS_REGIONS[number]
 
 // Environment defaults for Volcengine (shared across Speech & Transcription)
-const ENV_VOLCENGINE_API_KEY = import.meta.env.VITE_VOLCENGINE_API_KEY as string | undefined
-const ENV_VOLCENGINE_APP_ID = import.meta.env.VITE_VOLCENGINE_APP_ID as string | undefined
 const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
 const ENV_VOLCENGINE_BASE_URL = import.meta.env.VITE_VOLCENGINE_BASE_URL as string | undefined
 const ENV_VOLCENGINE_TRANSCRIPTION_MODEL = import.meta.env.VITE_VOLCENGINE_TRANSCRIPTION_MODEL as string | undefined
 const ENV_VOLCENGINE_SPEECH_VOICE_ID = import.meta.env.VITE_VOLCENGINE_SPEECH_VOICE_ID as string | undefined
-
-console.log('ENV_VOLCENGINE_API_KEY',ENV_VOLCENGINE_API_KEY);
-console.log('ENV_VOLCENGINE_APP_ID',ENV_VOLCENGINE_APP_ID);
-console.log('ENV_VOLCENGINE_SPEECH_BASE_URL',ENV_VOLCENGINE_SPEECH_BASE_URL);
-console.log('ENV_VOLCENGINE_BASE_URL',ENV_VOLCENGINE_BASE_URL);
-console.log('ENV_VOLCENGINE_TRANSCRIPTION_MODEL',ENV_VOLCENGINE_TRANSCRIPTION_MODEL);
 
 export interface ProviderMetadata {
   id: string
@@ -1231,26 +1223,14 @@ export const useProvidersStore = defineStore('providers', () => {
       description: 'volcengine.com',
       iconColor: 'i-lobe-icons:volcengine',
       defaultOptions: () => ({
-        apiKey: ENV_VOLCENGINE_API_KEY ?? '',
         baseUrl: ENV_VOLCENGINE_SPEECH_BASE_URL ?? '',
-        app: {
-          appId: ENV_VOLCENGINE_APP_ID ?? '',
-        },
         voiceId: ENV_VOLCENGINE_SPEECH_VOICE_ID ?? '',
       }),
       createProvider: async (config) => {
-        const apiKey = (typeof config.apiKey === 'string' && config.apiKey.trim())
-          || ENV_VOLCENGINE_API_KEY
-          || ''
         const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
           || ENV_VOLCENGINE_SPEECH_BASE_URL
-        const appConfig = (config.app as any) || {}
-        const appId = (typeof appConfig.appId === 'string' && appConfig.appId.trim())
-          || ENV_VOLCENGINE_APP_ID
-          || ''
-
-        if (!apiKey || !baseUrl || !appId) {
-          throw new Error('Volcengine configuration is incomplete. Please set API key, base URL, and App ID.')
+        if (!baseUrl) {
+          throw new Error('Volcengine configuration is incomplete. Please set speech base URL.')
         }
 
         const provider: SpeechProvider = {
@@ -1270,46 +1250,26 @@ export const useProvidersStore = defineStore('providers', () => {
           voice: string
           providerConfig: Record<string, any>
         }): Promise<ArrayBuffer> => {
-          const resolvedApiKey = (typeof options.providerConfig.apiKey === 'string' && options.providerConfig.apiKey.trim())
-            || apiKey
           const resolvedBaseUrl = (typeof options.providerConfig.baseUrl === 'string' && options.providerConfig.baseUrl.trim())
             || baseUrl
-          const resolvedAppId = (options.providerConfig.app as any)?.appId as string | undefined || appId
-
-          if (!resolvedApiKey || !resolvedBaseUrl || !resolvedAppId) {
-            throw new Error('Volcengine configuration is incomplete at runtime. Please check API key, base URL, and App ID.')
+          if (!resolvedBaseUrl) {
+            throw new Error('Volcengine configuration is incomplete at runtime. Please check speech base URL.')
           }
 
           const speedRatio = (options.providerConfig.audio as any)?.speedRatio ?? 1.0
 
           const url = resolvedBaseUrl
+          // 与 volcengine-tts-proxy Worker 约定：入参为 { input, voice, speedRatio? }
           const payload = {
-            app: {
-              appid: resolvedAppId,
-            },
-            user: {
-              uid: 'airi',
-            },
-            audio: {
-              voice_type: options.voice,
-              encoding: 'mp3',
-              sample_rate: 24000,
-              speed_ratio: speedRatio,
-            },
-            request: {
-              reqid: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-            },
-            text: {
-              input: options.input,
-              encoding: 'utf-8',
-            },
+            input: options.input,
+            voice: options.voice,
+            speedRatio,
           }
 
           const response = await fetch(url, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-Api-Key': resolvedApiKey,
             },
             body: JSON.stringify(payload),
           })
@@ -1319,11 +1279,45 @@ export const useProvidersStore = defineStore('providers', () => {
             throw new Error(`Volcengine TTS request failed: ${response.status} ${response.statusText} ${errorText}`)
           }
 
-          // NOTICE: Depending on OpenSpeech configuration the response may be raw audio
-          // or a JSON envelope with base64 audio. Here we assume raw audio bytes.
-          // Adjust parsing here if your account returns JSON instead.
-          const buffer = await response.arrayBuffer()
-          return buffer
+          const contentType = response.headers.get('Content-Type') || response.headers.get('content-type') || ''
+
+          // If backend returns raw audio bytes (e.g. audio/mpeg), keep existing behaviour.
+          if (contentType.includes('audio/')) {
+            return await response.arrayBuffer()
+          }
+
+          // Worker currently returns a newline-delimited JSON stream:
+          // {"code":0,"message":"","data":"<base64>"}...
+          // We need to concatenate all non-null data chunks and base64-decode them.
+          const text = await response.text()
+          const base64Chunks: string[] = []
+
+          for (const line of text.split('\n')) {
+            const trimmed = line.trim()
+            if (!trimmed)
+              continue
+
+            try {
+              const parsed = JSON.parse(trimmed) as { data?: unknown }
+              if (typeof parsed.data === 'string' && parsed.data)
+                base64Chunks.push(parsed.data)
+            }
+            catch {
+              // Ignore lines that are not valid JSON objects
+            }
+          }
+
+          if (!base64Chunks.length) {
+            throw new Error('Volcengine TTS response did not contain any audio data.')
+          }
+
+          const base64 = base64Chunks.join('')
+          const binaryString = globalThis.atob ? globalThis.atob(base64) : Buffer.from(base64, 'base64').toString('binary')
+          const bytes = new Uint8Array(binaryString.length)
+          for (let i = 0; i < binaryString.length; i++)
+            bytes[i] = binaryString.charCodeAt(i)
+
+          return bytes.buffer
         }
 
         return provider
@@ -1361,22 +1355,15 @@ export const useProvidersStore = defineStore('providers', () => {
       },
       validators: {
         validateProviderConfig: (config) => {
-          const apiKeyFromConfig = typeof config.apiKey === 'string' ? config.apiKey.trim() : ''
-          const baseUrlFromConfig = typeof config.baseUrl === 'string' ? config.baseUrl.trim() : ''
-          const appIdFromConfig = (config.app as any)?.appId as string | undefined
-
-          const apiKey = apiKeyFromConfig || ENV_VOLCENGINE_API_KEY || ''
-          const baseUrl = baseUrlFromConfig || ENV_VOLCENGINE_SPEECH_BASE_URL || ''
-          const appId = (appIdFromConfig && appIdFromConfig.trim()) || ENV_VOLCENGINE_APP_ID || ''
-
           const errors = [
-            !apiKey && new Error('API key is required.'),
-            !baseUrl && new Error('Base URL is required.'),
-            !appId && new Error('App ID is required.'),
+            !(typeof config.baseUrl === 'string' ? config.baseUrl.trim() : ENV_VOLCENGINE_SPEECH_BASE_URL || '') && new Error('Base URL is required.'),
           ].filter(Boolean)
 
-          if (baseUrl) {
-            const res = baseUrlValidator.value(baseUrl)
+          const effectiveBaseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
+            || ENV_VOLCENGINE_SPEECH_BASE_URL
+
+          if (effectiveBaseUrl) {
+            const res = baseUrlValidator.value(effectiveBaseUrl)
             if (res)
               return res
           }
@@ -1384,7 +1371,7 @@ export const useProvidersStore = defineStore('providers', () => {
           return {
             errors,
             reason: errors.filter(e => e).map(e => String(e)).join(', ') || '',
-            valid: !!apiKey && !!baseUrl && !!appId,
+            valid: errors.length === 0,
           }
         },
       },
@@ -1837,7 +1824,6 @@ export const useProvidersStore = defineStore('providers', () => {
       const baseUrlFromDefaults = (defaultOptions as any).baseUrl as string | undefined
       return {
         ...defaultOptions,
-        apiKey: ENV_VOLCENGINE_API_KEY ?? '',
         baseUrl: baseUrlFromDefaults ?? ENV_VOLCENGINE_BASE_URL ?? '',
         model: ENV_VOLCENGINE_TRANSCRIPTION_MODEL ?? (defaultOptions as any).model ?? '',
       }
@@ -1857,11 +1843,8 @@ export const useProvidersStore = defineStore('providers', () => {
       providerCredentials.value[providerId] = getDefaultProviderConfig(providerId)
     }
     else if (providerId === 'volcengine' || providerId === 'volcengine-audio-transcription') {
-      // If Volcengine env vars are set, backfill missing fields into existing config
+      // If Volcengine env vars are set, backfill missing fields into existing config (API Key / App ID 已迁移到后端，仅保留 Base URL & Model)
       const updatedConfig = { ...existingConfig }
-
-      if (!updatedConfig.apiKey && ENV_VOLCENGINE_API_KEY)
-        updatedConfig.apiKey = ENV_VOLCENGINE_API_KEY
 
       if (!updatedConfig.baseUrl) {
         if (providerId === 'volcengine' && ENV_VOLCENGINE_SPEECH_BASE_URL)
@@ -1872,14 +1855,6 @@ export const useProvidersStore = defineStore('providers', () => {
 
       if (providerId === 'volcengine-audio-transcription' && !updatedConfig.model && ENV_VOLCENGINE_TRANSCRIPTION_MODEL)
         updatedConfig.model = ENV_VOLCENGINE_TRANSCRIPTION_MODEL
-
-      if (providerId === 'volcengine') {
-        const appConfig = (updatedConfig.app as any) || {}
-        if (!appConfig.appId && ENV_VOLCENGINE_APP_ID) {
-          appConfig.appId = ENV_VOLCENGINE_APP_ID
-          updatedConfig.app = appConfig
-        }
-      }
 
       providerCredentials.value[providerId] = updatedConfig
     }
