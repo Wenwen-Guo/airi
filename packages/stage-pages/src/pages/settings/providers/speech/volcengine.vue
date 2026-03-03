@@ -1,27 +1,20 @@
 <script setup lang="ts">
 import type { SpeechProviderWithExtraOptions } from '@xsai-ext/providers/utils'
-import {
-  SpeechPlayground,
-  SpeechProviderSettings,
-} from '@proj-airi/stage-ui/components'
+import { SpeechPlayground, SpeechProviderSettings } from '@proj-airi/stage-ui/components'
 import { useSpeechStore } from '@proj-airi/stage-ui/stores/modules/speech'
 import { useProvidersStore } from '@proj-airi/stage-ui/stores/providers'
-import { FieldRange } from '@proj-airi/ui'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { computed, onMounted, watch } from 'vue'
 
 const providerId = 'volcengine'
 const defaultModel = 'v1'
 
-const speedRatio = ref<number>(1.0)
-
 const speechStore = useSpeechStore()
 const providersStore = useProvidersStore()
 const { providers } = storeToRefs(providersStore)
-const { t } = useI18n()
 
-// 凭证由后端代理携带，仅需 Base URL 即视为已配置，无需填写 API Key / App ID
+// 凭证由后端代理携带，仅需 Base URL 即视为已配置，无需填写 API Key / App ID。
+// 当前已不再在设置页中暴露基础配置、声音配置和高级配置，仅通过环境变量进行配置。
 const apiKeyConfigured = computed(() => !!providers.value[providerId]?.baseUrl)
 
 // Get available voices for Volcengine
@@ -64,15 +57,6 @@ onMounted(async () => {
   }
 })
 
-watch(speedRatio, async () => {
-  const providerConfig = providersStore.getProviderConfig(providerId)
-  if (!providerConfig.audio) {
-    providerConfig.audio = {}
-  }
-
-  (providerConfig.audio as any).speedRatio = speedRatio.value
-})
-
 watch(providers, async () => {
   const providerConfig = providersStore.getProviderConfig(providerId)
   const providerMetadata = providersStore.getProviderMetadata(providerId)
@@ -93,18 +77,11 @@ watch(providers, async () => {
     :provider-id="providerId"
     :default-model="defaultModel"
     :show-api-key-field="false"
+    :show-basic-section="false"
+    :show-voice-section="false"
+    :show-advanced-section="false"
+    :show-sidebar="false"
   >
-    <template #voice-settings>
-      <!-- Speed control - common to most providers -->
-      <FieldRange
-        v-model="speedRatio"
-        :label="t('settings.pages.providers.provider.common.fields.field.speed.label')"
-        :description="t('settings.pages.providers.provider.common.fields.field.speed.description')"
-        :min="0.5"
-        :max="2.0" :step="0.01"
-      />
-    </template>
-
     <!-- Replace the default playground with our standalone component -->
     <template #playground>
       <SpeechPlayground

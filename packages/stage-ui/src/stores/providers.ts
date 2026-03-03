@@ -1247,7 +1247,6 @@ export const useProvidersStore = defineStore('providers', () => {
         ;(provider as any).__customGenerateSpeech = async (options: {
           model: string
           input: string
-          voice: string
           providerConfig: Record<string, any>
         }): Promise<ArrayBuffer> => {
           const resolvedBaseUrl = (typeof options.providerConfig.baseUrl === 'string' && options.providerConfig.baseUrl.trim())
@@ -1262,7 +1261,6 @@ export const useProvidersStore = defineStore('providers', () => {
           // 与 volcengine-tts-proxy Worker 约定：入参为 { input, voice, speedRatio? }
           const payload = {
             input: options.input,
-            voice: options.voice,
             speedRatio,
           }
 

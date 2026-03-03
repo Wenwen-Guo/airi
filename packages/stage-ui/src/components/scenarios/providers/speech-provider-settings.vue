@@ -27,8 +27,22 @@ const props = withDefaults(
     placeholder?: string
     /** 为 false 时不展示 API Key 输入框（凭证由后端代理携带，仅需 Base URL） */
     showApiKeyField?: boolean
+    /** 控制是否展示基础配置区块，默认展示 */
+    showBasicSection?: boolean
+    /** 控制是否展示声音配置区块，默认展示 */
+    showVoiceSection?: boolean
+    /** 控制是否展示高级配置区块，默认展示 */
+    showAdvancedSection?: boolean
+    /** 控制是否展示左侧设置容器（基础/声音/高级），默认展示 */
+    showSidebar?: boolean
   }>(),
-  { showApiKeyField: true },
+  {
+    showApiKeyField: true,
+    showBasicSection: true,
+    showVoiceSection: true,
+    showAdvancedSection: true,
+    showSidebar: true,
+  },
 )
 
 // Expose slots and emit events to allow customization
@@ -133,9 +147,13 @@ function handleResetVoiceSettings() {
     :on-back="() => router.back()"
   >
     <div flex="~ col md:row gap-6">
-      <ProviderSettingsContainer class="w-full md:w-[40%]">
+      <ProviderSettingsContainer
+        v-if="props.showSidebar"
+        class="w-full md:w-[40%]"
+      >
         <!-- Basic settings section -->
         <ProviderBasicSettings
+          v-if="props.showBasicSection"
           :title="t('settings.pages.providers.common.section.basic.title')"
           :description="t('settings.pages.providers.common.section.basic.description')"
           :on-reset="handleResetVoiceSettings"
@@ -151,7 +169,10 @@ function handleResetVoiceSettings() {
         </ProviderBasicSettings>
 
         <!-- Voice settings section -->
-        <div flex="~ col gap-6">
+        <div
+          v-if="props.showVoiceSection"
+          flex="~ col gap-6"
+        >
           <h2 class="text-lg text-neutral-500 md:text-2xl dark:text-neutral-400">
             {{ t('settings.pages.providers.common.section.voice.title') }}
           </h2>
@@ -162,7 +183,10 @@ function handleResetVoiceSettings() {
         </div>
 
         <!-- Advanced settings section -->
-        <ProviderAdvancedSettings :title="t('settings.pages.providers.common.section.advanced.title')">
+        <ProviderAdvancedSettings
+          v-if="props.showAdvancedSection"
+          :title="t('settings.pages.providers.common.section.advanced.title')"
+        >
           <ProviderBaseUrlInput
             v-model="baseUrl"
             :placeholder="providerMetadata?.defaultOptions?.().baseUrl as string || ''" required
@@ -173,7 +197,10 @@ function handleResetVoiceSettings() {
       </ProviderSettingsContainer>
 
       <!-- Playground section -->
-      <div flex="~ col gap-6" class="w-full md:w-[60%]">
+      <div
+        flex="~ col gap-6"
+        :class="['w-full', props.showSidebar ? 'md:w-[60%]' : 'md:w-full']"
+      >
         <div w-full rounded-xl>
           <!-- Custom playground slot -->
           <slot name="playground" />
