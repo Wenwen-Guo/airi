@@ -5,13 +5,13 @@ import { z } from 'zod'
 
 import { defineProvider } from '../registry'
 
-const ENV_GATEWAY_AI_BASE_URL = import.meta.env.VITE_GATEWAY_AI_BASE_URL as string | undefined
+const VITE_DEEPSEEK_BASE_URL = import.meta.env.VITE_DEEPSEEK_BASE_URL as string | undefined
 
 // API Key 由后端代理携带，前端仅配置 Base URL，不展示 API Key 输入框
 const gatewayAIConfigSchema = z.object({
   baseUrl: z
     .string('Base URL')
-    .default(ENV_GATEWAY_AI_BASE_URL ?? ''),
+    .default(VITE_DEEPSEEK_BASE_URL ?? ''),
 })
 
 type GatewayAIConfig = z.input<typeof gatewayAIConfigSchema>
@@ -42,7 +42,7 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
     }),
   }),
   createProvider(config) {
-    const rawBaseUrl = (config.baseUrl?.trim() || ENV_GATEWAY_AI_BASE_URL || '').trim()
+    const rawBaseUrl = (config.baseUrl?.trim() || VITE_DEEPSEEK_BASE_URL || '').trim()
 
     if (!rawBaseUrl)
       throw new Error('Gateway AI base URL is required.')
@@ -107,7 +107,7 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
   },
 
   validationRequiredWhen(config) {
-    const baseUrl = config.baseUrl?.trim() || ENV_GATEWAY_AI_BASE_URL
+    const baseUrl = config.baseUrl?.trim() || VITE_DEEPSEEK_BASE_URL
     return !!baseUrl
   },
   validators: {
@@ -118,7 +118,7 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
         name: t('settings.pages.providers.catalog.edit.validators.openai-compatible.check-config.title'),
         async validator(config) {
           const errors: Array<{ error: unknown }> = []
-          const raw = (config.baseUrl ?? ENV_GATEWAY_AI_BASE_URL ?? '').toString().trim()
+          const raw = (config.baseUrl ?? VITE_DEEPSEEK_BASE_URL ?? '').toString().trim()
 
           if (!raw)
             errors.push({ error: new Error('Base URL is required.') })
