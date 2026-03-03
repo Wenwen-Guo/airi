@@ -1,4 +1,4 @@
-import type { ChatProvider } from '@xsai-ext/providers/utils'
+import { createOpenAI } from '@xsai-ext/providers/create'
 import type { ModelInfo } from '../../types'
 
 import { z } from 'zod'
@@ -6,9 +6,11 @@ import { z } from 'zod'
 import { defineProvider } from '../registry'
 
 const VITE_DEEPSEEK_BASE_URL = import.meta.env.VITE_DEEPSEEK_BASE_URL as string | undefined
-
+const VITE_DEEPSEEK_API_KEY = import.meta.env.VITE_DEEPSEEK_API_KEY as string | undefined
 // API Key 由后端代理携带，前端仅配置 Base URL，不展示 API Key 输入框
 const gatewayAIConfigSchema = z.object({
+  apiKey: z
+  .string('API Key').optional().default(VITE_DEEPSEEK_API_KEY ?? ''),
   baseUrl: z
     .string('Base URL')
     .default(VITE_DEEPSEEK_BASE_URL ?? ''),
@@ -35,6 +37,12 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
   icon: 'i-lobe-icons:openai',
 
   createProviderConfig: ({ t }) => gatewayAIConfigSchema.extend({
+    apiKey: gatewayAIConfigSchema.shape.apiKey.meta({
+      labelLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.api-key.label'),
+      descriptionLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.api-key.description'),
+      placeholderLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.api-key.placeholder'),
+      type: 'password',
+    }),
     baseUrl: gatewayAIConfigSchema.shape.baseUrl.meta({
       labelLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.base-url.label'),
       descriptionLocalized: t('settings.pages.providers.catalog.edit.config.common.fields.field.base-url.description'),
@@ -42,36 +50,9 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
     }),
   }),
   createProvider(config) {
-    const rawBaseUrl = (config.baseUrl?.trim() || VITE_DEEPSEEK_BASE_URL || '').trim()
-
-    if (!rawBaseUrl)
-      throw new Error('Gateway AI base URL is required.')
-
-    const targetUrl = rawBaseUrl
-
-    const provider: ChatProvider = {
-      chat(model: string) {
-        return {
-          // 对外暴露给 AIRI 的标识仍然是用户配置的 URL，方便在调试信息中查看。
-          baseURL: targetUrl,
-          apiKey: '',
-          headers: {},
-          model,
-          /**
-           * NOTICE:
-           * - @xsai/stream-text 默认会在 baseURL 后拼接 `/chat/completions`，
-           *   但 Gateway AI 的后端只接受裸路径（例如 `/gateway-ai`）。
-           * - 这里通过自定义 fetch 完全忽略传入的 URL，直接把请求转发到
-           *   用户配置的 Gateway AI 地址，从而避免任何尾缀。
-           */
-          async fetch(_input: RequestInfo | URL, init?: RequestInit) {
-            return fetch(targetUrl, init)
-          },
-        } as any
-      },
-    }
-
-    return provider
+    const apiKey = (config.apiKey ?? VITE_DEEPSEEK_API_KEY ?? '').trim()
+    const baseUrl = (config.baseUrl ?? VITE_DEEPSEEK_BASE_URL ?? '').trim()
+    return createOpenAI(apiKey, baseUrl)
   },
 
   // NOTICE:
@@ -82,7 +63,7 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
   extraMethods: {
     async listModels(_config) {
       try {
-        const response = await fetch('https://ai.bowong.cc/api/v1/models')
+        const response = await fetch(`${VITE_DEEPSEEK_BASE_URL}/api/v1/models`)
         if (!response.ok)
           return gatewayAIDefaultModels
 
@@ -105,9 +86,9 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
       }
     },
   },
-
+  // 校验基础 URL 是否存在
   validationRequiredWhen(config) {
-    const baseUrl = config.baseUrl?.trim() || VITE_DEEPSEEK_BASE_URL
+    const baseUrl = config.baseUrl?.trim() || (VITE_DEEPSEEK_BASE_URL)
     return !!baseUrl
   },
   validators: {
@@ -118,7 +99,7 @@ export const providerGatewayAI = defineProvider<GatewayAIConfig>({
         name: t('settings.pages.providers.catalog.edit.validators.openai-compatible.check-config.title'),
         async validator(config) {
           const errors: Array<{ error: unknown }> = []
-          const raw = (config.baseUrl ?? VITE_DEEPSEEK_BASE_URL ?? '').toString().trim()
+          const raw = (config.baseUrl as string).toString().trim()
 
           if (!raw)
             errors.push({ error: new Error('Base URL is required.') })
