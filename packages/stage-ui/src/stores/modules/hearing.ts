@@ -13,6 +13,7 @@ import vadWorkletUrl from '../../workers/vad/process.worklet?worker&url'
 
 import { useProvidersStore } from '../providers'
 import { streamAliyunTranscription } from '../providers/aliyun/stream-transcription'
+import { streamVolcengineTranscription } from '../providers/volcengine/stream-transcription'
 import { streamWebSpeechAPITranscription } from '../providers/web-speech-api'
 
 export interface StreamTranscriptionFileInputOptions extends Omit<XSAIStreamTranscriptionOptions, 'file' | 'fileName'> {
@@ -42,6 +43,7 @@ interface HearingTranscriptionInvokeOptions {
 
 const STREAM_TRANSCRIPTION_EXECUTORS: Record<string, StreamTranscription> = {
   'aliyun-nls-transcription': streamAliyunTranscription,
+  'volcengine-audio-transcription': streamVolcengineTranscription as unknown as StreamTranscription,
   // Web Speech API is handled specially in transcribeForMediaStream since it works directly with MediaStream
 }
 
@@ -613,9 +615,13 @@ export const useHearingSpeechInputPipeline = defineStore('modules:hearing:speech
       const abortController = new AbortController()
       let idleTimer: ReturnType<typeof setTimeout> | undefined
       const bumpIdle = () => {
+        if (idleTimeout <= 0)
+          return
         if (idleTimer)
           clearTimeout(idleTimer)
         idleTimer = setTimeout(async () => {
+          if (import.meta.env?.DEV)
+            console.log('[Hearing Pipeline] 流式识别空闲超时（无语音活动），停止会话')
           await stopStreamingTranscription(false, providerId)
         }, idleTimeout)
       }

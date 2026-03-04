@@ -4,9 +4,6 @@ import type { TranscriptionProviderWithExtraOptions } from '@xsai-ext/providers/
 
 import {
   Alert,
-  ProviderAdvancedSettings,
-  ProviderApiKeyInput,
-  ProviderBaseUrlInput,
   ProviderBasicSettings,
   ProviderSettingsContainer,
   ProviderSettingsLayout,
@@ -15,28 +12,18 @@ import {
 import { useProviderValidation } from '@proj-airi/stage-ui/composables/use-provider-validation'
 import { useHearingStore } from '@proj-airi/stage-ui/stores/modules/hearing'
 import { useProvidersStore } from '@proj-airi/stage-ui/stores/providers'
-import { FieldInput, FieldSelect } from '@proj-airi/ui'
+import { FieldInput } from '@proj-airi/ui'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted } from 'vue'
 
 const providerId = 'volcengine-audio-transcription'
 const hearingStore = useHearingStore()
 const providersStore = useProvidersStore()
 const { providers } = storeToRefs(providersStore) as { providers: RemovableRef<Record<string, any>> }
 
-// Define computed properties for credentials
-const apiKey = computed({
-  get: () => providers.value[providerId]?.apiKey || '',
-  set: (value) => {
-    if (!providers.value[providerId])
-      providers.value[providerId] = {}
-    providers.value[providerId].apiKey = value
-  },
-})
-
 const baseUrl = computed({
   get: () => {
-    const stored = providers.value[providerId]?.baseUrl
+    const stored = providers.value[providerId]?.cluster || providers.value[providerId]?.baseUrl
     if (stored)
       return stored
     // Use default from provider metadata if available
@@ -47,29 +34,14 @@ const baseUrl = computed({
     if (!providers.value[providerId])
       providers.value[providerId] = {}
     providers.value[providerId].baseUrl = value
+    providers.value[providerId].cluster = value
   },
 })
 
-const model = computed({
-  get: () => providers.value[providerId]?.model || '',
-  set: (value) => {
-    if (!providers.value[providerId])
-      providers.value[providerId] = {}
-    providers.value[providerId].model = value
-  },
-})
+// Cluster 是否已配置（用于 Playground 提示）
+const clusterConfigured = computed(() => !!baseUrl.value)
 
-// Load models (empty for Volcengine transcription; user enters model manually)
-const providerModels = computed(() => {
-  return providersStore.getModelsForProvider(providerId)
-})
-
-const isLoadingModels = computed(() => {
-  return providersStore.isLoadingModels[providerId] || false
-})
-
-// Check if API key is configured
-const apiKeyConfigured = computed(() => !!providers.value[providerId]?.apiKey)
+const DEFAULT_MODEL_ID = 'volcengine-realtime'
 
 // Generate transcription
 async function handleGenerateTranscription(file: File) {
@@ -77,20 +49,10 @@ async function handleGenerateTranscription(file: File) {
   if (!provider)
     throw new Error('Failed to initialize transcription provider')
 
-  // Get provider configuration
-  const providerConfig = providersStore.getProviderConfig(providerId)
-
-  // Get model from configuration or use the reactive model value
-  const modelToUse = providerConfig.model as string | undefined || model.value
-
-  if (!modelToUse) {
-    throw new Error('Please configure a valid transcription model for Volcengine.')
-  }
-
   return await hearingStore.transcription(
     providerId,
     provider,
-    modelToUse,
+    DEFAULT_MODEL_ID,
     file,
     'json',
   )
@@ -108,43 +70,9 @@ const {
   forceValid,
 } = useProviderValidation(providerId)
 
-// Expand Advanced section if there's a base URL validation error
-const shouldExpandAdvanced = computed(() => {
-  if (!validationMessage.value)
-    return false
-  const message = validationMessage.value.toLowerCase()
-  return message.includes('base url') || message.includes('baseurl')
-})
-
 // Initialize provider settings on mount
 onMounted(async () => {
   providersStore.initializeProvider(providerId)
-  // Initialize baseUrl with default if not set
-  if (!providers.value[providerId]?.baseUrl) {
-    const metadata = providersStore.getProviderMetadata(providerId)
-    const defaultBaseUrl = metadata?.defaultOptions?.().baseUrl as string | undefined
-    if (defaultBaseUrl) {
-      baseUrl.value = defaultBaseUrl
-    }
-  }
-
-  if (apiKey.value && baseUrl.value) {
-    await providersStore.loadModelsForConfiguredProviders()
-    await providersStore.fetchModelsForProvider(providerId)
-  }
-})
-
-// Watch for API key and base URL changes to reload models (no-op but keeps behaviour consistent)
-watch([apiKey, baseUrl], async ([newApiKey, newBaseUrl]) => {
-  if (newApiKey && newBaseUrl) {
-    await providersStore.fetchModelsForProvider(providerId)
-  }
-})
-
-// Watch model changes to save to provider config
-watch(model, () => {
-  const providerConfig = providersStore.getProviderConfig(providerId)
-  providerConfig.model = model.value
 })
 </script>
 
@@ -161,40 +89,14 @@ watch(model, () => {
           :description="t('settings.pages.providers.common.section.basic.description')"
           :on-reset="handleResetSettings"
         >
-          <ProviderApiKeyInput
-            v-model="apiKey"
-            :provider-name="providerMetadata?.localizedName"
-            placeholder="sk-..."
-          />
-          <!-- Model selection: use dropdown if models are available, otherwise use text input -->
-          <FieldSelect
-            v-if="providerModels.length > 0"
-            v-model="model"
-            label="Model"
-            :description="t('settings.pages.modules.hearing.sections.section.provider-selection.description')"
-            :options="providerModels.map(m => ({ value: m.id, label: m.name }))"
-            :disabled="isLoadingModels"
-            placeholder="Select a model..."
-          />
           <FieldInput
-            v-else
-            v-model="model"
-            :label="t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_name')"
-            :description="t('settings.pages.providers.provider.transcriptions.playground.title')"
-            :placeholder="t('settings.pages.modules.consciousness.sections.section.provider-model-selection.manual_model_placeholder')"
-          />
-        </ProviderBasicSettings>
-
-        <ProviderAdvancedSettings
-          :title="t('settings.pages.providers.common.section.advanced.title')"
-          :initial-visible="shouldExpandAdvanced"
-        >
-          <ProviderBaseUrlInput
             v-model="baseUrl"
-            placeholder="https://ark.cn-beijing.volces.com/api/v3/"
+            label="Cluster"
+            :description="t('settings.pages.providers.provider.volcengine.description')"
+            placeholder="volc.seedasr.sauc.duration"
             required
           />
-        </ProviderAdvancedSettings>
+        </ProviderBasicSettings>
 
         <!-- Validation Status -->
         <Alert v-if="!isValid && isValidating === 0 && validationMessage" type="error">
@@ -228,7 +130,7 @@ watch(model, () => {
         <div w-full rounded-xl>
           <TranscriptionPlayground
             :generate-transcription="handleGenerateTranscription"
-            :api-key-configured="apiKeyConfigured"
+            :api-key-configured="clusterConfigured"
           />
         </div>
       </div>

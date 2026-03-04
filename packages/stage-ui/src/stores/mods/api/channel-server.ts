@@ -65,7 +65,7 @@ export const useModsServerChannelStore = defineStore('mods:channels:proj-airi:se
           initializing.value = null
           clearListeners()
 
-          console.warn('WebSocket server connection error:', error)
+          console.warn('[Channel] WebSocket server connection error:', error)
         },
         onClose: () => {
           connected.value = false

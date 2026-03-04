@@ -97,6 +97,13 @@ export default defineConfig({
           `${resolve(join(import.meta.dirname, '..', '..', 'packages', 'stage-pages', 'src'))}/*.vue`,
         ],
       },
+      proxy: {
+        '/api/v1/sts': {
+          target: 'https://openspeech.bytedance.com',
+          changeOrigin: true,
+          secure: true,
+        },
+      },
     },
 
     worker: {

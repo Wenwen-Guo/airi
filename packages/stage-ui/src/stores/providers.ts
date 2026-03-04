@@ -18,6 +18,7 @@ import type {
 } from 'unspeech'
 
 import type { AliyunRealtimeSpeechExtraOptions } from './providers/aliyun/stream-transcription'
+import type { VolcengineRealtimeSpeechExtraOptions } from './providers/volcengine/stream-transcription'
 
 import { isStageTamagotchi, isUrl } from '@proj-airi/stage-shared'
 import { computedAsync, useLocalStorage } from '@vueuse/core'
@@ -67,6 +68,11 @@ type AliyunNlsRegion = typeof ALIYUN_NLS_REGIONS[number]
 // Environment defaults for Volcengine Speech (TTS)
 const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
 const ENV_VOLCENGINE_SPEECH_VOICE_ID = import.meta.env.VITE_VOLCENGINE_SPEECH_VOICE_ID as string | undefined
+
+// Environment defaults for Volcengine ASR (Transcription)
+const ENV_VOLCENGINE_TRANSCRIPTION_APP_ID = import.meta.env.VITE_VOLCENGINE_APP_ID as string | undefined
+const ENV_VOLCENGINE_TRANSCRIPTION_API_KEY = import.meta.env.VITE_VOLCENGINE_API_KEY as string | undefined
+const ENV_VOLCENGINE_TRANSCRIPTION_CLUSTER = import.meta.env.VITE_VOLCENGINE_CLUSTER as string | undefined
 
 export interface ProviderMetadata {
   id: string
@@ -777,6 +783,85 @@ export const useProvidersStore = defineStore('providers', () => {
         },
       },
     },
+    'volcengine-audio-transcription': {
+      id: 'volcengine-audio-transcription',
+      category: 'transcription',
+      tasks: ['speech-to-text', 'automatic-speech-recognition', 'asr', 'stt', 'streaming-transcription'],
+      nameKey: 'settings.pages.providers.provider.volcengine.title',
+      name: 'Volcengine ASR',
+      descriptionKey: 'settings.pages.providers.provider.volcengine.description',
+      description: 'volcengine.com',
+      iconColor: 'i-lobe-icons:volcengine',
+      defaultOptions: () => ({
+        cluster: ENV_VOLCENGINE_TRANSCRIPTION_CLUSTER ?? '',
+        language: 'zh-CN',
+        workflow: 'audio_in,resample,partition,vad,fe,decode,nlu_punctuate',
+      }),
+      transcriptionFeatures: {
+        supportsGenerate: false,
+        supportsStreamOutput: true,
+        supportsStreamInput: true,
+      },
+      createProvider: async (config) => {
+        const toString = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+
+        const envAppId = toString(ENV_VOLCENGINE_TRANSCRIPTION_APP_ID)
+        const envAccessKey = toString(ENV_VOLCENGINE_TRANSCRIPTION_API_KEY)
+        const envCluster = toString(ENV_VOLCENGINE_TRANSCRIPTION_CLUSTER)
+
+        const clusterFromConfig = toString(config.cluster)
+        const cluster = clusterFromConfig || envCluster
+        const language = toString(config.language)
+        const workflow = toString(config.workflow)
+
+        if (!envAppId || !envAccessKey || !cluster) {
+          throw new Error('Volcengine ASR configuration is incomplete. Please set VITE_VOLCENGINE_APP_ID, VITE_VOLCENGINE_API_KEY and Cluster.')
+        }
+
+        return {
+          transcription: (_model: string, extraOptions?: VolcengineRealtimeSpeechExtraOptions) => ({
+            appid: envAppId,
+            accessKey: envAccessKey,
+            cluster,
+            workflow: extraOptions?.workflow || workflow || undefined,
+            language: extraOptions?.language || language || undefined,
+            abortSignal: extraOptions?.abortSignal,
+          }),
+        } as TranscriptionProviderWithExtraOptions<string, VolcengineRealtimeSpeechExtraOptions>
+      },
+      capabilities: {
+        listModels: async () => {
+          return []
+        },
+      },
+      validators: {
+        validateProviderConfig: (config) => {
+          const toString = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+
+          const envAppId = toString(ENV_VOLCENGINE_TRANSCRIPTION_APP_ID)
+          const envAccessKey = toString(ENV_VOLCENGINE_TRANSCRIPTION_API_KEY)
+          const envCluster = toString(ENV_VOLCENGINE_TRANSCRIPTION_CLUSTER)
+
+          const clusterFromConfig = toString(config.cluster)
+          const cluster = clusterFromConfig || envCluster
+
+          const errors: Error[] = []
+
+          if (!envAppId)
+            errors.push(new Error('App ID is required. Please set VITE_VOLCENGINE_APP_ID in your .env file.'))
+          if (!envAccessKey)
+            errors.push(new Error('Access Key is required. Please set VITE_VOLCENGINE_API_KEY in your .env file.'))
+          if (!cluster)
+            errors.push(new Error('Cluster is required.'))
+
+          return {
+            errors,
+            reason: errors.length > 0 ? errors.map(error => error.message).join(', ') : '',
+            valid: errors.length === 0,
+          }
+        },
+      },
+    },
     'browser-web-speech-api': {
       id: 'browser-web-speech-api',
       category: 'transcription',
@@ -1213,6 +1298,167 @@ export const useProvidersStore = defineStore('providers', () => {
     },
     'volcengine': {
       id: 'volcengine',
+      category: 'speech',
+      tasks: ['text-to-speech'],
+      nameKey: 'settings.pages.providers.provider.volcengine.title',
+      name: 'settings.pages.providers.provider.volcengine.title',
+      descriptionKey: 'settings.pages.providers.provider.volcengine.description',
+      description: 'volcengine.com',
+      iconColor: 'i-lobe-icons:volcengine',
+      defaultOptions: () => ({
+        baseUrl: ENV_VOLCENGINE_SPEECH_BASE_URL ?? '',
+        voiceId: ENV_VOLCENGINE_SPEECH_VOICE_ID ?? '',
+      }),
+      createProvider: async (config) => {
+        const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
+          || ENV_VOLCENGINE_SPEECH_BASE_URL
+        if (!baseUrl) {
+          throw new Error('Volcengine configuration is incomplete. Please set speech base URL.')
+        }
+
+        const provider: SpeechProvider = {
+          speech: (model: string, _extra?: Record<string, unknown>) => {
+            // The generic generateSpeech helper will not be used for Volcengine.
+            // We still return a minimal shape for compatibility.
+            return {
+              baseURL: baseUrl,
+              model,
+            }
+          },
+        }
+
+        ;(provider as any).__customGenerateSpeech = async (options: {
+          model: string
+          input: string
+          providerConfig: Record<string, any>
+        }): Promise<ArrayBuffer> => {
+          const resolvedBaseUrl = (typeof options.providerConfig.baseUrl === 'string' && options.providerConfig.baseUrl.trim())
+            || baseUrl
+          if (!resolvedBaseUrl) {
+            throw new Error('Volcengine configuration is incomplete at runtime. Please check speech base URL.')
+          }
+
+          const speedRatio = (options.providerConfig.audio as any)?.speedRatio ?? 1.0
+
+          const url = resolvedBaseUrl
+          // 与 volcengine-tts-proxy Worker 约定：入参为 { input, voice, speedRatio? }
+          const payload = {
+            input: options.input,
+            speedRatio,
+          }
+
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          })
+
+          if (!response.ok) {
+            const errorText = await response.text().catch(() => '')
+            throw new Error(`Volcengine TTS request failed: ${response.status} ${response.statusText} ${errorText}`)
+          }
+
+          const contentType = response.headers.get('Content-Type') || response.headers.get('content-type') || ''
+
+          // If backend returns raw audio bytes (e.g. audio/mpeg), keep existing behaviour.
+          if (contentType.includes('audio/')) {
+            return await response.arrayBuffer()
+          }
+
+          // Worker currently returns a newline-delimited JSON stream:
+          // {"code":0,"message":"","data":"<base64>"}...
+          // We need to concatenate all non-null data chunks and base64-decode them.
+          const text = await response.text()
+          const base64Chunks: string[] = []
+
+          for (const line of text.split('\n')) {
+            const trimmed = line.trim()
+            if (!trimmed)
+              continue
+
+            try {
+              const parsed = JSON.parse(trimmed) as { data?: unknown }
+              if (typeof parsed.data === 'string' && parsed.data)
+                base64Chunks.push(parsed.data)
+            }
+            catch {
+              // Ignore lines that are not valid JSON objects
+            }
+          }
+
+          if (!base64Chunks.length) {
+            throw new Error('Volcengine TTS response did not contain any audio data.')
+          }
+
+          const base64 = base64Chunks.join('')
+          const binaryString = globalThis.atob ? globalThis.atob(base64) : Buffer.from(base64, 'base64').toString('binary')
+          const bytes = new Uint8Array(binaryString.length)
+          for (let i = 0; i < binaryString.length; i++)
+            bytes[i] = binaryString.charCodeAt(i)
+
+          return bytes.buffer
+        }
+
+        return provider
+      },
+      capabilities: {
+        listVoices: async (config) => {
+          const voiceIdFromConfig = (config as any).voiceId as string | undefined
+          const voiceId = (voiceIdFromConfig && voiceIdFromConfig.trim())
+            || (ENV_VOLCENGINE_SPEECH_VOICE_ID && ENV_VOLCENGINE_SPEECH_VOICE_ID.trim())
+            || 'default'
+
+          return [
+            {
+              id: voiceId,
+              name: voiceId,
+              provider: 'volcengine',
+              previewURL: '',
+              languages: [{ code: 'zh', title: 'Chinese' }],
+              gender: 'neutral',
+            },
+          ]
+        },
+        listModels: async () => {
+          return [
+            {
+              id: 'v1',
+              name: 'v1',
+              provider: 'volcano-engine',
+              description: '',
+              contextLength: 0,
+              deprecated: false,
+            },
+          ]
+        },
+      },
+      validators: {
+        validateProviderConfig: (config) => {
+          const errors = [
+            !(typeof config.baseUrl === 'string' ? config.baseUrl.trim() : ENV_VOLCENGINE_SPEECH_BASE_URL || '') && new Error('Base URL is required.'),
+          ].filter(Boolean)
+
+          const effectiveBaseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
+            || ENV_VOLCENGINE_SPEECH_BASE_URL
+
+          if (effectiveBaseUrl) {
+            const res = baseUrlValidator.value(effectiveBaseUrl)
+            if (res)
+              return res
+          }
+
+          return {
+            errors,
+            reason: errors.filter(e => e).map(e => String(e)).join(', ') || '',
+            valid: errors.length === 0,
+          }
+        },
+      },
+    },
+    'volcengine1': {
+      id: 'volcengine1',
       category: 'speech',
       tasks: ['text-to-speech'],
       nameKey: 'settings.pages.providers.provider.volcengine.title',
@@ -2111,7 +2357,7 @@ export const useProvidersStore = defineStore('providers', () => {
   })
 
   // Only Volcengine is shown for Speech (TTS); remove filter to restore all speech providers.
-  const ALLOWED_SPEECH_PROVIDER_IDS = ['volcengine']
+  const ALLOWED_SPEECH_PROVIDER_IDS = ['volcengine','volcengine1']
   const allAudioSpeechProvidersMetadata = computed(() => {
     return availableProvidersMetadata.value.filter(
       metadata => metadata.category === 'speech' && ALLOWED_SPEECH_PROVIDER_IDS.includes(metadata.id),

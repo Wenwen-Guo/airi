@@ -345,6 +345,7 @@ async function startSTTTest() {
       console.info('Starting STT test with streaming input for provider:', activeTranscriptionProvider.value)
 
       await transcribeForMediaStream(stream.value, {
+        idleTimeoutMs: 300000, // 实验平台测试时 5 分钟无语音再断开，便于调试麦克风
         onSentenceEnd: (delta) => {
           if (delta && delta.trim()) {
             testStreamingText.value += `${delta} `

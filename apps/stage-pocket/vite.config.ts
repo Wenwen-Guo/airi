@@ -68,6 +68,13 @@ export default defineConfig({
         `${resolve(join(import.meta.dirname, '..', '..', 'packages', 'stage-layouts', 'src'))}/*.vue`,
       ],
     },
+    proxy: {
+      '/api/v1/sts': {
+        target: 'https://openspeech.bytedance.com',
+        changeOrigin: true,
+        secure: true,
+      },
+    },
   },
   build: {
     sourcemap: true,
