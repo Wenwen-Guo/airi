@@ -14,7 +14,7 @@ const providersStore = useProvidersStore()
 const { providers } = storeToRefs(providersStore)
 
 // 凭证由后端代理携带，仅需 Base URL 即视为已配置，无需填写 API Key / App ID。
-// 当前已不再在设置页中暴露基础配置、声音配置和高级配置，仅通过环境变量进行配置。
+// 左侧仍展示基础配置 / 声音配置 / 高级配置，但不包含 API Key 字段。
 const apiKeyConfigured = computed(() => !!providers.value[providerId]?.baseUrl)
 
 // Get available voices for Volcengine
@@ -77,10 +77,6 @@ watch(providers, async () => {
     :provider-id="providerId"
     :default-model="defaultModel"
     :show-api-key-field="false"
-    :show-basic-section="false"
-    :show-voice-section="false"
-    :show-advanced-section="false"
-    :show-sidebar="false"
   >
     <!-- Replace the default playground with our standalone component -->
     <template #playground>
