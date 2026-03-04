@@ -610,7 +610,7 @@ pages:
                 label: 语言
               voice:
                 description: 选择首选语音
-                label: 声线
+                label: 官方声线
           title: 实验平台
           validation:
             error-missing-api-key: 需要填写 API Key 才能用哦！
