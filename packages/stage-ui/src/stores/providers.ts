@@ -64,10 +64,8 @@ const ALIYUN_NLS_REGIONS = [
 
 type AliyunNlsRegion = typeof ALIYUN_NLS_REGIONS[number]
 
-// Environment defaults for Volcengine (shared across Speech & Transcription)
+// Environment defaults for Volcengine Speech (TTS)
 const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
-const ENV_VOLCENGINE_BASE_URL = import.meta.env.VITE_VOLCENGINE_BASE_URL as string | undefined
-const ENV_VOLCENGINE_TRANSCRIPTION_MODEL = import.meta.env.VITE_VOLCENGINE_TRANSCRIPTION_MODEL as string | undefined
 const ENV_VOLCENGINE_SPEECH_VOICE_ID = import.meta.env.VITE_VOLCENGINE_SPEECH_VOICE_ID as string | undefined
 
 export interface ProviderMetadata {
@@ -1374,26 +1372,6 @@ export const useProvidersStore = defineStore('providers', () => {
         },
       },
     },
-    'volcengine-audio-transcription': buildOpenAICompatibleProvider({
-      id: 'volcengine-audio-transcription',
-      name: 'Volcengine',
-      nameKey: 'settings.pages.providers.provider.volcengine.title',
-      descriptionKey: 'settings.pages.providers.provider.volcengine.description',
-      icon: 'i-lobe-icons:volcengine',
-      description: 'volcengine.com',
-      category: 'transcription',
-      tasks: ['speech-to-text', 'automatic-speech-recognition', 'asr', 'stt'],
-      defaultBaseUrl: ENV_VOLCENGINE_BASE_URL,
-      creator: createOpenAI,
-      capabilities: {
-        // NOTICE: Volcengine transcription models are not discoverable via a standard
-        // OpenAI-style /v1/models endpoint. Users should enter model ids manually.
-        // We intentionally return an empty list here to avoid mixing in chat models.
-        listModels: async () => {
-          return []
-        },
-      },
-    }),
     'comet-api-speech': buildOpenAICompatibleProvider({
       id: 'comet-api-speech',
       name: 'CometAPI Speech',
@@ -1816,17 +1794,6 @@ export const useProvidersStore = defineStore('providers', () => {
     const metadata = providerMetadata[providerId]
     const defaultOptions = metadata?.defaultOptions?.() || {}
 
-    // Pre-fill Volcengine credentials/model from environment variables;
-    // users can still override them in the UI if needed.
-    if (providerId === 'volcengine-audio-transcription') {
-      const baseUrlFromDefaults = (defaultOptions as any).baseUrl as string | undefined
-      return {
-        ...defaultOptions,
-        baseUrl: baseUrlFromDefaults ?? ENV_VOLCENGINE_BASE_URL ?? '',
-        model: ENV_VOLCENGINE_TRANSCRIPTION_MODEL ?? (defaultOptions as any).model ?? '',
-      }
-    }
-
     return {
       ...defaultOptions,
       ...(Object.prototype.hasOwnProperty.call(defaultOptions, 'baseUrl') ? {} : { baseUrl: '' }),
@@ -1840,19 +1807,14 @@ export const useProvidersStore = defineStore('providers', () => {
     if (!existingConfig) {
       providerCredentials.value[providerId] = getDefaultProviderConfig(providerId)
     }
-    else if (providerId === 'volcengine' || providerId === 'volcengine-audio-transcription') {
-      // If Volcengine env vars are set, backfill missing fields into existing config (API Key / App ID 已迁移到后端，仅保留 Base URL & Model)
+    else if (providerId === 'volcengine') {
+      // If Volcengine env vars are set, backfill missing fields into existing config (API Key / App ID 已迁移到后端，仅保留 Base URL)
       const updatedConfig = { ...existingConfig }
 
       if (!updatedConfig.baseUrl) {
-        if (providerId === 'volcengine' && ENV_VOLCENGINE_SPEECH_BASE_URL)
+        if (ENV_VOLCENGINE_SPEECH_BASE_URL)
           updatedConfig.baseUrl = ENV_VOLCENGINE_SPEECH_BASE_URL
-        else if (providerId === 'volcengine-audio-transcription' && ENV_VOLCENGINE_BASE_URL)
-          updatedConfig.baseUrl = ENV_VOLCENGINE_BASE_URL
       }
-
-      if (providerId === 'volcengine-audio-transcription' && !updatedConfig.model && ENV_VOLCENGINE_TRANSCRIPTION_MODEL)
-        updatedConfig.model = ENV_VOLCENGINE_TRANSCRIPTION_MODEL
 
       providerCredentials.value[providerId] = updatedConfig
     }
@@ -2156,11 +2118,9 @@ export const useProvidersStore = defineStore('providers', () => {
     )
   })
 
-  // Only Volcengine is shown for Transcription (STT); remove filter to restore all transcription providers.
-  const ALLOWED_TRANSCRIPTION_PROVIDER_IDS = ['volcengine-audio-transcription']
   const allAudioTranscriptionProvidersMetadata = computed(() => {
     return availableProvidersMetadata.value.filter(
-      metadata => metadata.category === 'transcription' && ALLOWED_TRANSCRIPTION_PROVIDER_IDS.includes(metadata.id),
+      metadata => metadata.category === 'transcription',
     )
   })
 
