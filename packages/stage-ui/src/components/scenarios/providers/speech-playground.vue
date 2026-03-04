@@ -32,15 +32,18 @@ const errorMessage = ref('')
 const audioPlayer = ref<HTMLAudioElement | null>(null)
 const useSSML = ref(false)
 const ssmlText = ref('')
-const selectedVoice = ref('zh_male_lanxiaoyang_mars_bigtts')
+const selectedVoice = ref('')
 
 // Watch for changes in available voices
 watch(
   () => props.availableVoices,
   (newVoices) => {
-    if (newVoices.length > 0 && !selectedVoice.value) {
+    if (newVoices.length === 0)
+      return
+
+    const exists = newVoices.some(voice => voice.id === selectedVoice.value)
+    if (!selectedVoice.value || !exists)
       selectedVoice.value = newVoices[0]?.id || ''
-    }
   },
   { immediate: true },
 )
@@ -164,13 +167,13 @@ defineExpose({
         />
       </template>
 
-      <!-- <FieldSelect
+      <FieldSelect
         v-model="selectedVoice"
         :options="voiceOptions"
         :label="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.label')"
         :description="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.description')"
         layout="horizontal"
-      /> -->
+      />
 
       <!-- Playground actions -->
       <button

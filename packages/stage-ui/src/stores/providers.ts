@@ -67,7 +67,52 @@ type AliyunNlsRegion = typeof ALIYUN_NLS_REGIONS[number]
 
 // Environment defaults for Volcengine Speech (TTS)
 const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
-const ENV_VOLCENGINE_SPEECH_VOICE_ID = import.meta.env.VITE_VOLCENGINE_SPEECH_VOICE_ID as string | undefined
+
+const VOLCENGINE_VOICES_PRESET: { id: string, voiceType: string, name: string }[] = [
+  { id: '7574011450654457882', voiceType: 'zh_female_xiaohe_uranus_bigtts', name: '小何 2.0' },
+  { id: '7569915035259240491', voiceType: 'zh_female_vv_uranus_bigtts', name: 'Vivi 2.0' },
+  { id: '7611425256825176090', voiceType: 'zh_female_sajiaoxuemei_uranus_bigtts', name: '撒娇学妹 2.0' },
+  { id: '7611424885260189706', voiceType: 'zh_female_linjianvhai_uranus_bigtts', name: '邻家女孩 2.0' },
+  { id: '7611432787777699849', voiceType: 'zh_female_kefunvsheng_uranus_bigtts', name: '暖阳女声 2.0' },
+  { id: '7611425256825192474', voiceType: 'zh_male_shaonianzixin_uranus_bigtts', name: '少年梓辛/Brayan 2.0' },
+  { id: '7611427507752960009', voiceType: 'zh_female_peiqi_uranus_bigtts', name: '佩奇猪 2.0' },
+  { id: '7611425256825159706', voiceType: 'zh_male_liufei_uranus_bigtts', name: '刘飞 2.0' },
+  { id: '7611425668517085234', voiceType: 'zh_female_cancan_uranus_bigtts', name: '知性灿灿 2.0' },
+  { id: '7611424885260206090', voiceType: 'zh_male_ruyayichen_uranus_bigtts', name: '儒雅逸辰 2.0' },
+  { id: '7611427507753009161', voiceType: 'zh_female_liuchangnv_uranus_bigtts', name: '流畅女声 2.0' },
+  { id: '7611425256825225242', voiceType: 'zh_female_meilinvyou_uranus_bigtts', name: '魅力女友 2.0' },
+  { id: '7611425256825208858', voiceType: 'zh_female_jitangnv_uranus_bigtts', name: '鸡汤女 2.0' },
+  { id: '7611427507752992777', voiceType: 'zh_female_mizai_uranus_bigtts', name: '黑猫侦探社咪仔 2.0' },
+  { id: '7611427507752976393', voiceType: 'zh_male_dayi_uranus_bigtts', name: '大壹 2.0' },
+  { id: '7611432787777683465', voiceType: 'zh_female_yingyujiaoxue_uranus_bigtts', name: 'Tina老师 2.0' },
+  { id: '7611425668517101618', voiceType: 'zh_male_sunwukong_uranus_bigtts', name: '猴哥 2.0' },
+  { id: '7611427507752943625', voiceType: 'zh_female_shuangkuaisisi_uranus_bigtts', name: '爽快思思 2.0' },
+  { id: '7611427507752927241', voiceType: 'zh_female_tianmeitaozi_uranus_bigtts', name: '甜美桃子 2.0' },
+  { id: '7611425668517068850', voiceType: 'zh_female_qingxinnvsheng_uranus_bigtts', name: '清新女声 2.0' },
+  { id: '7611424885260156938', voiceType: 'zh_male_sophie_uranus_bigtts', name: '魅力苏菲 2.0' },
+  { id: '7574012101065179182', voiceType: 'zh_male_taocheng_uranus_bigtts', name: '小天 2.0' },
+  { id: '7574011909091885094', voiceType: 'zh_male_m191_uranus_bigtts', name: '云舟 2.0' },
+  { id: '7611425668517118002', voiceType: 'zh_female_xiaoxue_uranus_bigtts', name: '儿童绘本 2.0' },
+  { id: '7611424885260173322', voiceType: 'zh_female_tianmeixiaoyuan_uranus_bigtts', name: '甜美小源 2.0' },
+  { id: '7601065971494682674', voiceType: 'saturn_zh_female_qingyingduoduo_cs_tob', name: '轻盈朵朵 2.0' },
+  { id: '7603629743669248050', voiceType: 'en_female_stokie_uranus_bigtts', name: 'Stokie' },
+  { id: '7603629743669264434', voiceType: 'en_female_dacey_uranus_bigtts', name: 'Dacey' },
+  { id: '7603630361217597486', voiceType: 'en_male_tim_uranus_bigtts', name: 'Tim' },
+  { id: '7569913658966016042', voiceType: 'zh_female_santongyongns_saturn_bigtts', name: '流畅女声' },
+  { id: '7569915380160921663', voiceType: 'zh_female_meilinvyou_saturn_bigtts', name: '魅力女友' },
+  { id: '7569915380160905279', voiceType: 'zh_female_mizai_saturn_bigtts', name: '黑猫侦探社咪仔' },
+  { id: '7569915035259256875', voiceType: 'saturn_zh_male_tiancaitongzhuo_tob', name: '天才同桌' },
+  { id: '7569915380160856127', voiceType: 'saturn_zh_female_cancan_tob', name: '知性灿灿' },
+  { id: '7569915035259273259', voiceType: 'zh_female_jitangnv_saturn_bigtts', name: '鸡汤女' },
+  { id: '7569914898726518847', voiceType: 'zh_male_dayi_saturn_bigtts', name: '大壹' },
+  { id: '7580207313672208430', voiceType: 'zh_female_xueayi_saturn_bigtts', name: '儿童绘本' },
+  { id: '7601067685505400858', voiceType: 'saturn_zh_female_wenwanshanshan_cs_tob', name: '温婉珊珊 2.0' },
+  { id: '7601066414505459763', voiceType: 'saturn_zh_female_reqingaina_cs_tob', name: '热情艾娜 2.0' },
+  { id: '7569914898726502463', voiceType: 'saturn_zh_female_keainvsheng_tob', name: '可爱女生' },
+  { id: '7569915380160888895', voiceType: 'saturn_zh_male_shuanglangshaonian_tob', name: '爽朗少年' },
+  { id: '7569915380160872511', voiceType: 'saturn_zh_female_tiaopigongzhu_tob', name: '调皮公主' },
+  { id: '7569913658966032426', voiceType: 'zh_male_ruyayichen_saturn_bigtts', name: '儒雅逸辰' },
+]
 
 // Environment defaults for Volcengine ASR (Transcription)
 const ENV_VOLCENGINE_TRANSCRIPTION_APP_ID = import.meta.env.VITE_VOLCENGINE_APP_ID as string | undefined
@@ -1307,7 +1352,6 @@ export const useProvidersStore = defineStore('providers', () => {
       iconColor: 'i-lobe-icons:volcengine',
       defaultOptions: () => ({
         baseUrl: ENV_VOLCENGINE_SPEECH_BASE_URL ?? '',
-        voiceId: ENV_VOLCENGINE_SPEECH_VOICE_ID ?? '',
       }),
       createProvider: async (config) => {
         const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
@@ -1330,6 +1374,7 @@ export const useProvidersStore = defineStore('providers', () => {
         ;(provider as any).__customGenerateSpeech = async (options: {
           model: string
           input: string
+          voice: string
           providerConfig: Record<string, any>
         }): Promise<ArrayBuffer> => {
           const resolvedBaseUrl = (typeof options.providerConfig.baseUrl === 'string' && options.providerConfig.baseUrl.trim())
@@ -1341,9 +1386,9 @@ export const useProvidersStore = defineStore('providers', () => {
           const speedRatio = (options.providerConfig.audio as any)?.speedRatio ?? 1.0
 
           const url = resolvedBaseUrl
-          // 与 volcengine-tts-proxy Worker 约定：入参为 { input, voice, speedRatio? }
           const payload = {
             input: options.input,
+            voice: options.voice,
             speedRatio,
           }
 
@@ -1404,22 +1449,31 @@ export const useProvidersStore = defineStore('providers', () => {
         return provider
       },
       capabilities: {
-        listVoices: async (config) => {
-          const voiceIdFromConfig = (config as any).voiceId as string | undefined
-          const voiceId = (voiceIdFromConfig && voiceIdFromConfig.trim())
-            || (ENV_VOLCENGINE_SPEECH_VOICE_ID && ENV_VOLCENGINE_SPEECH_VOICE_ID.trim())
-            || 'default'
+        listVoices: async (_config) => {
+          return VOLCENGINE_VOICES_PRESET.map((voice) => {
+            const type = voice.voiceType.toLowerCase()
+            const isEnglish = type.includes('en_')
 
-          return [
-            {
-              id: voiceId,
-              name: voiceId,
+            let gender: string | undefined
+            if (type.includes('female'))
+              gender = 'female'
+            else if (type.includes('male'))
+              gender = 'male'
+            else gender = 'neutral'
+
+            const language = isEnglish
+              ? { code: 'en', title: 'English' }
+              : { code: 'zh', title: 'Chinese' }
+
+            return {
+              id: voice.voiceType,
+              name: voice.name,
               provider: 'volcengine',
               previewURL: '',
-              languages: [{ code: 'zh', title: 'Chinese' }],
-              gender: 'neutral',
-            },
-          ]
+              languages: [language],
+              gender,
+            } satisfies VoiceInfo
+          })
         },
         listModels: async () => {
           return [
@@ -1468,7 +1522,6 @@ export const useProvidersStore = defineStore('providers', () => {
       iconColor: 'i-lobe-icons:volcengine',
       defaultOptions: () => ({
         baseUrl: ENV_VOLCENGINE_SPEECH_BASE_URL ?? '',
-        voiceId: ENV_VOLCENGINE_SPEECH_VOICE_ID ?? '',
       }),
       createProvider: async (config) => {
         const baseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
@@ -1491,6 +1544,7 @@ export const useProvidersStore = defineStore('providers', () => {
         ;(provider as any).__customGenerateSpeech = async (options: {
           model: string
           input: string
+          voice: string
           providerConfig: Record<string, any>
         }): Promise<ArrayBuffer> => {
           const resolvedBaseUrl = (typeof options.providerConfig.baseUrl === 'string' && options.providerConfig.baseUrl.trim())
@@ -1505,6 +1559,7 @@ export const useProvidersStore = defineStore('providers', () => {
           // 与 volcengine-tts-proxy Worker 约定：入参为 { input, voice, speedRatio? }
           const payload = {
             input: options.input,
+            voice: options.voice,
             speedRatio,
           }
 
@@ -1565,22 +1620,31 @@ export const useProvidersStore = defineStore('providers', () => {
         return provider
       },
       capabilities: {
-        listVoices: async (config) => {
-          const voiceIdFromConfig = (config as any).voiceId as string | undefined
-          const voiceId = (voiceIdFromConfig && voiceIdFromConfig.trim())
-            || (ENV_VOLCENGINE_SPEECH_VOICE_ID && ENV_VOLCENGINE_SPEECH_VOICE_ID.trim())
-            || 'default'
+        listVoices: async (_config) => {
+          return VOLCENGINE_VOICES_PRESET.map((voice) => {
+            const type = voice.voiceType.toLowerCase()
+            const isEnglish = type.includes('en_')
 
-          return [
-            {
-              id: voiceId,
-              name: voiceId,
-              provider: 'volcengine',
+            let gender: string | undefined
+            if (type.includes('female'))
+              gender = 'female'
+            else if (type.includes('male'))
+              gender = 'male'
+            else gender = 'neutral'
+
+            const language = isEnglish
+              ? { code: 'en', title: 'English' }
+              : { code: 'zh', title: 'Chinese' }
+
+            return {
+              id: voice.voiceType,
+              name: voice.name,
+              provider: 'volcengine1',
               previewURL: '',
-              languages: [{ code: 'zh', title: 'Chinese' }],
-              gender: 'neutral',
-            },
-          ]
+              languages: [language],
+              gender,
+            } satisfies VoiceInfo
+          })
         },
         listModels: async () => {
           return [
