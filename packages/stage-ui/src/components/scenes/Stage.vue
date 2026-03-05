@@ -20,7 +20,6 @@ import { useBroadcastChannel } from '@vueuse/core'
 // import { createTransformers } from '@xsai-transformers/embed'
 // import embedWorkerURL from '@xsai-transformers/embed/worker?worker&url'
 // import { embed } from '@xsai/embed'
-import { generateSpeech } from '@xsai/generate-speech'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
@@ -120,7 +119,14 @@ const live2dLipSyncOptions: Live2DLipSyncOptions = { mouthUpdateIntervalMs: 50, 
 
 const { activeCard } = storeToRefs(useAiriCardStore())
 const speechStore = useSpeechStore()
-const { ssmlEnabled, activeSpeechProvider, activeSpeechModel, activeSpeechVoice, pitch } = storeToRefs(speechStore)
+const {
+  ssmlEnabled,
+  activeSpeechProvider,
+  activeSpeechModel,
+  activeSpeechVoice,
+  activeSpeechVoiceId,
+  pitch,
+} = storeToRefs(speechStore)
 const activeCardId = computed(() => activeCard.value?.name ?? 'default')
 const speechRuntimeStore = useSpeechRuntimeStore()
 
@@ -258,6 +264,7 @@ const speechPipeline = createSpeechPipeline<AudioBuffer>({
     // since these are manually configured in provider settings
     let model = activeSpeechModel.value
     let voice = activeSpeechVoice.value
+    let voiceId = activeSpeechVoiceId.value
 
     if (activeSpeechProvider.value === 'openai-compatible-audio-speech') {
       // Always prefer provider config for OpenAI Compatible (user configured it there)
@@ -271,10 +278,11 @@ const speechPipeline = createSpeechPipeline<AudioBuffer>({
       }
 
       if (providerConfig?.voice) {
+        voiceId = providerConfig.voice as string
         voice = {
-          id: providerConfig.voice as string,
-          name: providerConfig.voice as string,
-          description: providerConfig.voice as string,
+          id: voiceId,
+          name: voiceId,
+          description: voiceId,
           previewURL: '',
           languages: [{ code: 'en', title: 'English' }],
           provider: activeSpeechProvider.value,
@@ -283,8 +291,9 @@ const speechPipeline = createSpeechPipeline<AudioBuffer>({
       }
       else {
         // Fallback to default if not in provider config
+        voiceId = 'alloy'
         voice = {
-          id: 'alloy',
+          id: voiceId,
           name: 'alloy',
           description: 'alloy',
           previewURL: '',
@@ -296,7 +305,21 @@ const speechPipeline = createSpeechPipeline<AudioBuffer>({
       }
     }
 
-    if (!model || !voice)
+    // 当没有匹配到官方声线对象（例如使用自定义声线 ID），但有 voiceId 时，
+    // 构造一个最小的 VoiceInfo，以便继续走 TTS 流程。
+    if (!voice && voiceId) {
+      voice = {
+        id: voiceId,
+        name: voiceId,
+        description: voiceId,
+        previewURL: '',
+        languages: [{ code: 'zh', title: 'Chinese' }],
+        provider: activeSpeechProvider.value,
+        gender: 'neutral',
+      }
+    }
+
+    if (!model || (!voice && !voiceId))
       return null
 
     const input = ssmlEnabled.value
@@ -304,11 +327,15 @@ const speechPipeline = createSpeechPipeline<AudioBuffer>({
       : request.text
 
     try {
-      const res = await generateSpeech({
-        ...provider.speech(model, providerConfig),
+      const res = await speechStore.speech(
+        provider,
+        model,
         input,
-        voice: voice.id,
-      })
+        voice.id,
+        {
+          ...providerConfig,
+        },
+      )
 
       if (signal.aborted || !res || res.byteLength === 0)
         return null

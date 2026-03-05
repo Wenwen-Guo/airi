@@ -51,6 +51,8 @@ const selectedConsciousnessModel = ref<string>('')
 const selectedSpeechProvider = ref<string>('')
 const selectedSpeechModel = ref<string>('')
 const selectedSpeechVoiceId = ref<string>('')
+const speechVoiceMode = ref<'official' | 'custom'>('official')
+const customSpeechVoiceId = ref<string>('')
 
 // Computed: available consciousness provider options
 const consciousnessProviderOptions = computed(() => {
@@ -138,6 +140,8 @@ watch(selectedSpeechProvider, async (newProvider, oldProvider) => {
     // Reset model and voice selection
     selectedSpeechModel.value = ''
     selectedSpeechVoiceId.value = ''
+    speechVoiceMode.value = 'official'
+    customSpeechVoiceId.value = ''
   }
 })
 
@@ -194,7 +198,10 @@ function saveCard(card: Card): boolean {
   // Before saving, let's validate what the user entered :
   const rawCard: Card = toRaw(card)
 
-  if (!(rawCard.name!.length > 0)) { // ! is used, since a default value is provided, and computed values passed to v-model should never be undefined
+  const hasNonEmptyString = (value: unknown) =>
+    typeof value === 'string' && value.trim().length > 0
+
+  if (!hasNonEmptyString(rawCard.name)) {
     // No name
     showError.value = true
     errorMessage.value = t('settings.pages.card.creation.errors.name')
@@ -206,31 +213,31 @@ function saveCard(card: Card): boolean {
     errorMessage.value = t('settings.pages.card.creation.errors.version')
     return false
   }
-  else if (!(rawCard.description!.length > 0)) {
+  else if (!hasNonEmptyString(rawCard.description)) {
     // No description
     showError.value = true
     errorMessage.value = t('settings.pages.card.creation.errors.description')
     return false
   }
-  else if (!(rawCard.personality!.length > 0)) {
+  else if (!hasNonEmptyString(rawCard.personality)) {
     // No personality
     showError.value = true
     errorMessage.value = t('settings.pages.card.creation.errors.personality')
     return false
   }
-  else if (!(rawCard.scenario!.length > 0)) {
+  else if (!hasNonEmptyString(rawCard.scenario)) {
     // No Scenario
     showError.value = true
     errorMessage.value = t('settings.pages.card.creation.errors.scenario')
     return false
   }
-  else if (!(rawCard.systemPrompt!.length > 0)) {
+  else if (!hasNonEmptyString(rawCard.systemPrompt)) {
     // No sys prompt
     showError.value = true
     errorMessage.value = t('settings.pages.card.creation.errors.systemprompt')
     return false
   }
-  else if (!(rawCard.postHistoryInstructions!.length > 0)) {
+  else if (!hasNonEmptyString(rawCard.postHistoryInstructions)) {
     // No post history prompt
     showError.value = true
     errorMessage.value = t('settings.pages.card.creation.errors.posthistoryinstructions')
@@ -239,6 +246,10 @@ function saveCard(card: Card): boolean {
   showError.value = false
 
   // Build card with modules extension
+  const effectiveSpeechVoiceId = speechVoiceMode.value === 'custom'
+    ? (customSpeechVoiceId.value.trim() || defaultSpeechVoiceId.value || '')
+    : (selectedSpeechVoiceId.value || defaultSpeechVoiceId.value || '')
+
   const cardWithModules = {
     ...rawCard,
     extensions: {
@@ -252,7 +263,7 @@ function saveCard(card: Card): boolean {
           speech: {
             provider: selectedSpeechProvider.value || speechProvider.value,
             model: selectedSpeechModel.value || defaultSpeechModel.value,
-            voice_id: selectedSpeechVoiceId.value || defaultSpeechVoiceId.value,
+            voice_id: effectiveSpeechVoiceId,
           },
         },
         agents: {},
@@ -287,6 +298,8 @@ function initializeCard(): Card {
   selectedSpeechProvider.value = airiExt?.modules?.speech?.provider || speechProvider.value
   selectedSpeechModel.value = airiExt?.modules?.speech?.model || defaultSpeechModel.value
   selectedSpeechVoiceId.value = airiExt?.modules?.speech?.voice_id || defaultSpeechVoiceId.value
+  speechVoiceMode.value = 'official'
+  customSpeechVoiceId.value = ''
 
   // Return existing card data or defaults
   if (existingCard) {
@@ -497,13 +510,48 @@ function getDefaultPlaceholder(defaultValue: string | undefined): string {
                   <div i-lucide:music />
                   {{ t('settings.pages.card.speech.voice') }}
                 </label>
+              <div class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  <span>声线来源</span>
+                  <button
+                    type="button"
+                    class="rounded-full px-3 py-1 text-xs transition-colors"
+                    :class="speechVoiceMode === 'official'
+                      ? 'bg-neutral-900 text-white dark:bg-neutral-50 dark:text-neutral-900'
+                      : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'"
+                    @click="speechVoiceMode = 'official'"
+                  >
+                    官方声线
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-full px-3 py-1 text-xs transition-colors"
+                    :class="speechVoiceMode === 'custom'
+                      ? 'bg-neutral-900 text-white dark:bg-neutral-50 dark:text-neutral-900'
+                      : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'"
+                    @click="speechVoiceMode = 'custom'"
+                  >
+                    自定义声线
+                  </button>
+                </div>
+
                 <Select
+                  v-if="speechVoiceMode === 'official'"
                   v-model="selectedSpeechVoiceId"
                   :options="speechVoiceOptions"
                   :placeholder="getDefaultPlaceholder(defaultSpeechVoiceId)"
                   :disabled="!selectedSpeechProvider && !speechProvider"
                   class="w-full"
                 />
+
+                <FieldInput
+                  v-else
+                  v-model="customSpeechVoiceId"
+                  :label="t('settings.pages.providers.provider.volcengine.speech.voiceClone.voiceIdLabel')"
+                  :description="t('settings.pages.providers.provider.volcengine.speech.voiceClone.voiceIdDescription')"
+                  :placeholder="t('settings.pages.providers.provider.volcengine.speech.voiceClone.voiceIdPlaceholder')"
+                />
+              </div>
               </div>
             </div>
           </div>

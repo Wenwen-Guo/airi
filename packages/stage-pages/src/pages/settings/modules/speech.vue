@@ -19,7 +19,6 @@ import {
   Skeleton,
   Textarea,
 } from '@proj-airi/ui'
-import { generateSpeech } from '@xsai/generate-speech'
 import { storeToRefs } from 'pinia'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -170,11 +169,15 @@ async function generateTestSpeech() {
       ? ssmlText.value
       : speechStore.supportsSSML ? speechStore.generateSSML(testText.value, voice, { ...providerConfig, pitch: pitch.value }) : testText.value
 
-    const response = await generateSpeech({
-      ...provider.speech(model, providerConfig),
+    const response = await speechStore.speech(
+      provider,
+      model,
       input,
-      voice: voice.id,
-    })
+      voice.id,
+      {
+        ...providerConfig,
+      },
+    )
 
     // Convert the response to a blob and create an object URL
     audioUrl.value = URL.createObjectURL(new Blob([response]))

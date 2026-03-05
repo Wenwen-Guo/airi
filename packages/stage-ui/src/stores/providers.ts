@@ -1369,9 +1369,7 @@ export const useProvidersStore = defineStore('providers', () => {
               model,
             }
           },
-        }
-
-        ;(provider as any).__customGenerateSpeech = async (options: {
+        };(provider as any).__customGenerateSpeech = async (options: {
           model: string
           input: string
           voice: string
