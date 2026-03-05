@@ -356,7 +356,7 @@ export const useProvidersStore = defineStore('providers', () => {
       nameKey: 'settings.pages.providers.provider.browser-local-audio-speech.title',
       descriptionKey: 'settings.pages.providers.provider.browser-local-audio-speech.description',
       icon: 'i-lobe-icons:huggingface',
-      description: 'https://github.com/moeru-ai/xsai-transformers',
+      description: 'https://huggingface.co/docs/transformers.js/api/transformers',
       category: 'speech',
       tasks: ['text-to-speech', 'tts'],
       isAvailableBy: isBrowserAndMemoryEnough,
@@ -386,7 +386,7 @@ export const useProvidersStore = defineStore('providers', () => {
       nameKey: 'settings.pages.providers.provider.browser-local-audio-transcription.title',
       descriptionKey: 'settings.pages.providers.provider.browser-local-audio-transcription.description',
       icon: 'i-lobe-icons:huggingface',
-      description: 'https://github.com/moeru-ai/xsai-transformers',
+      description: 'https://huggingface.co/docs/transformers.js/api/transformers',
       category: 'transcription',
       tasks: ['speech-to-text', 'automatic-speech-recognition', 'asr', 'stt'],
       isAvailableBy: isBrowserAndMemoryEnough,
@@ -1490,24 +1490,20 @@ export const useProvidersStore = defineStore('providers', () => {
       },
       validators: {
         validateProviderConfig: (config) => {
-          const errors = [
-            !(typeof config.baseUrl === 'string' ? config.baseUrl.trim() : ENV_VOLCENGINE_SPEECH_BASE_URL || '') && new Error('Base URL is required.'),
-          ].filter(Boolean)
+          // 只有用户填写了 Base URL 才视为已配置；未输入即配置失败（不使用环境变量替代）
+          const userBaseUrl = typeof config.baseUrl === 'string' ? config.baseUrl.trim() : ''
+          const errors = [!userBaseUrl && new Error('Base URL is required.')].filter(Boolean)
 
-          const effectiveBaseUrl = (typeof config.baseUrl === 'string' && config.baseUrl.trim())
-            || ENV_VOLCENGINE_SPEECH_BASE_URL
+          if (!userBaseUrl)
+            return { errors, reason: 'Base URL is required.', valid: false }
 
-          if (effectiveBaseUrl) {
-            const res = baseUrlValidator.value(effectiveBaseUrl)
-            if (res)
-              return res
-          }
-
-          return {
-            errors,
-            reason: errors.filter(e => e).map(e => String(e)).join(', ') || '',
-            valid: errors.length === 0,
-          }
+          let effectiveBaseUrl = userBaseUrl
+          if (!effectiveBaseUrl.endsWith('/'))
+            effectiveBaseUrl = `${effectiveBaseUrl}/`
+          const res = baseUrlValidator.value(effectiveBaseUrl)
+          if (res)
+            return res
+          return { errors: [], reason: '', valid: true }
         },
       },
     },
@@ -2257,9 +2253,11 @@ export const useProvidersStore = defineStore('providers', () => {
     )
   })
 
+  /** Transcription 仅展示 Web 语音 API；如需恢复全部转写服务来源可改为不过滤或扩展此列表。 */
+  const ALLOWED_TRANSCRIPTION_PROVIDER_IDS = ['browser-web-speech-api']
   const allAudioTranscriptionProvidersMetadata = computed(() => {
     return availableProvidersMetadata.value.filter(
-      metadata => metadata.category === 'transcription',
+      metadata => metadata.category === 'transcription' && ALLOWED_TRANSCRIPTION_PROVIDER_IDS.includes(metadata.id),
     )
   })
 

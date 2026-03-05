@@ -516,16 +516,16 @@ pages:
     provider:
       app-local-audio-transcription:
         title: 应用内（本地）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://github.com/huggingface/candle
       app-local-audio-speech:
         title: 应用内（本地）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://github.com/huggingface/candle
       browser-local-audio-transcription:
         title: 浏览器内（本地）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://huggingface.co/docs/transformers.js/api/transformers
       browser-local-audio-speech:
         title: 浏览器内（本地）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://huggingface.co/docs/transformers.js/api/transformers
       alibaba-cloud-model-studio:
         description: bailian.console.aliyun.com
         title: 阿里百炼
@@ -726,6 +726,50 @@ pages:
               description: 可在控制台获取的 App ID
               label: App ID
         title: 火山引擎
+        speech:
+          baseUrl:
+            descriptionEnv: 当前未填写时使用环境变量 VITE_VOLCENGINE_SPEECH_BASE_URL。
+            descriptionOptional: 可选；也可通过环境变量 VITE_VOLCENGINE_SPEECH_BASE_URL 配置。
+          validation:
+            baseUrlRequired: 请填写 Base URL。
+          voiceClone:
+            title: 声音复刻
+            uploadDone: 上传完成，一键复刻
+            language: 语种
+            timbre: 音色
+            reupload: 重新上传
+            description: 上传音频或录制人声，一键复刻为可用音色。
+            recordingHint: 请大声朗读下面文案
+            recordingScript: 贝加尔湖是世界上最古老、最深的淡水湖泊，位于俄罗斯西伯利亚地区，湖水极其清澈透明，是世界上最纯净的湖泊之一。
+            finishRecording: 完成录制
+            rerecord: 重新录制
+            uploadVoice: 上传声音
+            startRecording: 开始录制
+            uploadFormats: 支持上传 m4a / wav / mp3 等常见音频格式，或直接用麦克风录制一段清晰、干净的人声片段。
+            voiceIdLabel: 音色 ID（可选）
+            voiceIdDescription: 如果你已经在火山引擎控制台创建了目标音色，可在此填写对应的音色 ID，一并传给复刻接口。
+            voiceIdPlaceholder: 例如：vcn_xiaoming_clone_123
+            startClone: 开始复刻
+            cloning: 正在复刻...
+            selectFileFirst: 请先选择一段用于复刻的音频文件。
+            uploading: 正在上传音频并创建声音，请稍候……
+            requestFailed: '声音复刻请求失败：HTTP {status} {statusText} {text}'
+            submitted: 声音复刻已提交。
+            successWithId: '声音复刻成功，返回 ID：{id}'
+            recordingReady: '已录制音频，将用于声音复刻：{filename}'
+            recordingInProgress: 正在录音…再次点击"停止录音"完成并使用这段音频。
+            micNotSupported: 当前环境不支持麦克风录音，请检查浏览器或应用权限。
+            durationSuggest: 建议选择时长 10 秒以上、背景安静的清晰语音。
+          languages:
+            zh: 中文
+            en: 英文
+            ja: 日语
+            es: 西班牙语
+            id: 印尼语
+            pt: 葡萄牙语
+            de: 德语
+            fr: 法语
+          defaultTestText: 你好，这里是火山引擎语音合成测试。
       xai:
         description: X.AI
         title: xAI
@@ -744,6 +788,65 @@ pages:
       browser-web-speech-api:
         description: 浏览器原生STT (需要 Chrome/Edge/Safari)
         title: Web 语音API
+        alert:
+          not-available:
+            title: Web 语音 API 不可用
+            content: 当前浏览器不支持 Web Speech API。请使用 Chrome、Edge、Safari 或其他基于 Chromium 的浏览器。当前环境无法使用此服务。
+          free-native:
+            title: 免费、浏览器原生语音识别
+            content: Web Speech API 是免费的浏览器原生语音转文字方案，无需 API 密钥或外部服务，使用浏览器内置的语音识别能力。
+        no-api-key-hint: 无需 API 密钥，Web Speech API 免费且内置于浏览器
+        fields:
+          recognition-language:
+            label: 识别语言
+            description: 选择语音识别使用的语言
+          continuous:
+            label: 连续识别
+            description: 持续监听，不在每句话后自动停止
+          interim-results:
+            label: 显示中间结果
+            description: 在您说话时实时显示部分识别结果
+        test:
+          title: 语音转文字测试
+          description: 使用所选音频设备测试 Web Speech API 转写。此测试始终使用 Web Speech API，与默认听觉服务来源无关。
+          not-available: 当前浏览器不支持 Web Speech API
+          select-device-warning: 请先选择要测试的音频输入设备
+          audio-input:
+            label: 音频输入设备
+            description: 选择用于测试的音频输入设备
+            placeholder: 选择音频输入设备
+          start: 开始语音转文字测试
+          stop: 停止测试
+          transcribing: 转写中...
+          error-title: 转写错误
+          streaming-hint: "流式模式：您说话时会实时显示转写结果（Web Speech API）"
+          result-label: 转写结果
+          current-streaming: 当前转写（流式）
+          final: 最终转写
+          no-result: 暂无转写结果。点击「开始语音转文字测试」并对麦克风说话。
+          provider: 服务来源
+          language: 语言
+          mode: 模式
+          continuous: 连续识别
+          interim: 中间结果
+          yes: 是
+          no: 否
+          mode-streaming: 流式（实时）
+        status:
+          starting-stream: 正在启动音频流...
+          starting-api: 正在启动 Web Speech API 转写...
+          transcribing: 转写中（流式）...
+          complete: 转写完成！
+          waiting: 等待语音...
+          listening: 正在监听...（Web Speech API 流式模式）
+          stopped: 已停止
+        error:
+          stream-start: 无法启动音频流，请检查麦克风权限。
+          stream-start-status: "错误：无法启动音频流"
+          select-device: 请先选择音频输入设备
+          not-available: 当前浏览器不支持 Web Speech API，请使用 Chrome、Edge 或 Safari。
+          no-stream: 音频流不可用
+          no-stream-status: "错误：音频流不可用"
       transcriptions:
         playground:
           title: 实验平台

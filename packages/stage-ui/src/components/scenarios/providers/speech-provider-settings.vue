@@ -35,6 +35,10 @@ const props = withDefaults(
     showAdvancedSection?: boolean
     /** 控制是否展示左侧设置容器（基础/声音/高级），默认展示 */
     showSidebar?: boolean
+    /** 覆盖基础区块标题（如火山引擎使用「声音复刻」） */
+    basicSectionTitle?: string
+    /** 覆盖基础区块描述 */
+    basicSectionDescription?: string
   }>(),
   {
     showApiKeyField: true,
@@ -154,8 +158,8 @@ function handleResetVoiceSettings() {
         <!-- Basic settings section -->
         <ProviderBasicSettings
           v-if="props.showBasicSection"
-          :title="t('settings.pages.providers.common.section.basic.title')"
-          :description="t('settings.pages.providers.common.section.basic.description')"
+          :title="props.basicSectionTitle ?? t('settings.pages.providers.common.section.basic.title')"
+          :description="props.basicSectionDescription ?? t('settings.pages.providers.common.section.basic.description')"
           :on-reset="handleResetVoiceSettings"
         >
           <ProviderApiKeyInput

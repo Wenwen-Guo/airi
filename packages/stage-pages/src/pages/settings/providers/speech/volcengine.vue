@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import type { SpeechProviderWithExtraOptions } from '@xsai-ext/providers/utils'
-import { SpeechPlayground, SpeechProviderSettings } from '@proj-airi/stage-ui/components'
+import {
+  Alert,
+  ProviderBaseUrlInput,
+  SpeechPlayground,
+  SpeechProviderSettings,
+} from '@proj-airi/stage-ui/components'
 import { useSpeechStore } from '@proj-airi/stage-ui/stores/modules/speech'
 import { useProvidersStore } from '@proj-airi/stage-ui/stores/providers'
 import { Button, FieldInput } from '@proj-airi/ui'
+import { useDebounceFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-const VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE as string | undefined
+import { useI18n } from 'vue-i18n'
 
+const VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE as string | undefined
+const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
+
+const { t } = useI18n()
 const providerId = 'volcengine'
 const defaultModel = 'v1'
 
@@ -15,8 +25,59 @@ const speechStore = useSpeechStore()
 const providersStore = useProvidersStore()
 const { providers } = storeToRefs(providersStore)
 
-// 凭证由后端代理携带，仅需 Base URL 即视为已配置，无需填写 API Key / App ID。
-const apiKeyConfigured = computed(() => !!providers.value[providerId]?.baseUrl)
+const providerMetadata = computed(() => providersStore.getProviderMetadata(providerId))
+
+// 仅配置 Base URL 即可；可从环境变量 VITE_VOLCENGINE_SPEECH_BASE_URL 读取，此处填写会覆盖。
+const baseUrl = computed({
+  get: () => (providers.value[providerId]?.baseUrl as string | undefined)?.trim()
+    || (providerMetadata.value?.defaultOptions?.()?.baseUrl as string | undefined)
+    || '',
+  set: (value: string) => {
+    if (!providers.value[providerId])
+      providers.value[providerId] = {}
+    providers.value[providerId].baseUrl = value || ENV_VOLCENGINE_SPEECH_BASE_URL || ''
+  },
+})
+
+// 只有用户填写了 Base URL 才视为已配置（与配置验证成功一致）。
+const apiKeyConfigured = computed(() => !!(providers.value[providerId]?.baseUrl as string)?.trim())
+
+// 配置验证状态（与其它提供商一致的「配置验证成功」提示）
+const isValidating = ref(0)
+const isValid = ref(false)
+const validationMessage = ref('')
+
+async function runConfigValidation() {
+  const meta = providersStore.getProviderMetadata(providerId)
+  if (!meta)
+    return
+  isValidating.value++
+  validationMessage.value = ''
+  try {
+    const config = providersStore.getProviderConfig(providerId) || {}
+    const userEnteredBaseUrl = (config.baseUrl as string)?.trim() ?? ''
+    if (!userEnteredBaseUrl) {
+      isValid.value = false
+      validationMessage.value = t('settings.pages.providers.provider.volcengine.speech.validation.baseUrlRequired')
+      return
+    }
+    const result = await meta.validators.validateProviderConfig({ ...config, baseUrl: userEnteredBaseUrl })
+    isValid.value = result.valid
+    if (!result.valid)
+      validationMessage.value = result.reason || ''
+    else
+      await speechStore.loadVoicesForProvider(providerId)
+  }
+  catch (err) {
+    isValid.value = false
+    validationMessage.value = err instanceof Error ? err.message : String(err)
+  }
+  finally {
+    isValidating.value--
+  }
+}
+
+const debouncedRunConfigValidation = useDebounceFn(runConfigValidation, 500)
 
 // Get available voices for Volcengine
 const availableVoices = computed(() => {
@@ -48,43 +109,27 @@ async function handleGenerateSpeech(input: string, voiceId: string, _useSSML: bo
 }
 
 onMounted(async () => {
-  const providerConfig = providersStore.getProviderConfig(providerId)
-  const providerMetadata = providersStore.getProviderMetadata(providerId)
-  if (await providerMetadata.validators.validateProviderConfig(providerConfig)) {
+  providersStore.initializeProvider(providerId)
+  await runConfigValidation()
+  if (providersStore.configuredProviders[providerId])
     await speechStore.loadVoicesForProvider(providerId)
-  }
-  else {
-    console.error('Failed to validate provider config', providerConfig)
-  }
 })
 
-watch(providers, async () => {
-  const providerConfig = providersStore.getProviderConfig(providerId)
-  const providerMetadata = providersStore.getProviderMetadata(providerId)
-  if (await providerMetadata.validators.validateProviderConfig(providerConfig)) {
-    await speechStore.loadVoicesForProvider(providerId)
-  }
-  else {
-    console.error('Failed to validate provider config', providerConfig)
-  }
-}, {
-  immediate: true,
-  deep: true,
-})
+watch(providers, () => {
+  debouncedRunConfigValidation()
+}, { deep: true })
 
-// --- 火山引擎 声音复刻（本地代理 http://127.0.0.1:8787/voice-clone）---
-const LANGUAGE_OPTIONS = [
-  { value: 0, label: '中文' },
-  { value: 1, label: '英文' },
-  { value: 2, label: '日语' },
-  { value: 3, label: '西班牙语' },
-  { value: 4, label: '印尼语' },
-  { value: 5, label: '葡萄牙语' },
-  { value: 6, label: '德语' },
-  { value: 7, label: '法语' },
-] as const
+const LANGUAGE_KEYS = ['zh', 'en', 'ja', 'es', 'id', 'pt', 'de', 'fr'] as const
+const LANGUAGE_OPTIONS = computed(() =>
+  LANGUAGE_KEYS.map((key, i) => ({
+    value: i,
+    label: t(`settings.pages.providers.provider.volcengine.speech.languages.${key}`),
+  })),
+)
+
 
 const cloneName = ref('')
+const cloneVoiceId = ref('')
 const cloneFile = ref<File | null>(null)
 const cloneStatus = ref('')
 const cloneStatusTone = ref<'idle' | 'success' | 'error' | 'loading'>('idle')
@@ -134,7 +179,7 @@ function triggerSelectCloneFile() {
 async function startMicRecording() {
   try {
     if (!('mediaDevices' in navigator) || !navigator.mediaDevices?.getUserMedia) {
-      throw new Error('当前环境不支持麦克风录音，请检查浏览器或应用权限。')
+      throw new Error(t('settings.pages.providers.provider.volcengine.speech.voiceClone.micNotSupported'))
     }
 
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -154,7 +199,7 @@ async function startMicRecording() {
         const file = new File([blob], 'voice-clone-recording.webm', { type: blob.type })
         cloneFile.value = file
         cloneStatusTone.value = 'success'
-        cloneStatus.value = `已录制音频，将用于声音复刻：${file.name}`
+        cloneStatus.value = t('settings.pages.providers.provider.volcengine.speech.voiceClone.recordingReady', { filename: file.name })
       }
       finally {
         activeStream.value?.getTracks().forEach(track => track.stop())
@@ -181,7 +226,7 @@ async function startMicRecording() {
       recordingSeconds.value += 1
     }, 1000)
     cloneStatusTone.value = 'loading'
-    cloneStatus.value = '正在录音…再次点击“停止录音”完成并使用这段音频。'
+    cloneStatus.value = t('settings.pages.providers.provider.volcengine.speech.voiceClone.recordingInProgress')
   }
   catch (error) {
     console.error('startMicRecording failed:', error)
@@ -243,19 +288,21 @@ onBeforeUnmount(() => {
 async function handleStartVoiceClone() {
   if (!cloneFile.value) {
     cloneStatusTone.value = 'error'
-    cloneStatus.value = '请先选择一段用于复刻的音频文件。'
+    cloneStatus.value = t('settings.pages.providers.provider.volcengine.speech.voiceClone.selectFileFirst')
     return
   }
 
   try {
     cloneStatusTone.value = 'loading'
-    cloneStatus.value = '正在上传音频并创建声音，请稍候……'
+    cloneStatus.value = t('settings.pages.providers.provider.volcengine.speech.voiceClone.uploading')
 
     const formData = new FormData()
     formData.append('file', cloneFile.value)
     formData.append('language', String(selectedLanguage.value))
     if (cloneName.value.trim())
       formData.append('name', cloneName.value.trim())
+    if (cloneVoiceId.value.trim())
+      formData.append('voiceId', cloneVoiceId.value.trim())
 
     const response = await fetch(VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE, {
       method: 'POST',
@@ -264,15 +311,17 @@ async function handleStartVoiceClone() {
 
     if (!response.ok) {
       const text = await response.text().catch(() => '')
-      throw new Error(`声音复刻请求失败：HTTP ${response.status} ${response.statusText} ${text}`)
+      throw new Error(t('settings.pages.providers.provider.volcengine.speech.voiceClone.requestFailed', { status: response.status, statusText: response.statusText, text }))
     }
 
-    let message = '声音复刻已提交。'
+    let message = t('settings.pages.providers.provider.volcengine.speech.voiceClone.submitted')
     try {
       const data = await response.json() as any
       const id = data?.id ?? data?.voiceId ?? data?.voiceType
-      if (id)
-        message = `声音复刻成功，返回 ID：${id}`
+      if (id) {
+        cloneVoiceId.value = String(id)
+        message = t('settings.pages.providers.provider.volcengine.speech.voiceClone.successWithId', { id: String(id) })
+      }
     }
     catch {
       // 返回的不是 JSON，就使用默认提示
@@ -295,18 +344,41 @@ async function handleStartVoiceClone() {
     :default-model="defaultModel"
     :show-api-key-field="false"
     :show-voice-section="false"
+    :show-advanced-section="false"
   >
-    <!-- 左侧：火山引擎声音复刻 -->
+    <!-- 左侧：仅配置 Base URL（可来自环境变量），下方为声音复刻 -->
     <template #basic-settings>
       <div flex="~ col gap-4">
-        <div class="rounded-xl border border-neutral-200 bg-white/80 p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900/40">
-          <div class="mb-3 flex items-center justify-between gap-2">
+        <ProviderBaseUrlInput
+          v-model="baseUrl"
+          :placeholder="ENV_VOLCENGINE_SPEECH_BASE_URL || ''"
+          :description="ENV_VOLCENGINE_SPEECH_BASE_URL ? t('settings.pages.providers.provider.volcengine.speech.baseUrl.descriptionEnv') : t('settings.pages.providers.provider.volcengine.speech.baseUrl.descriptionOptional')"
+        />
+        <Alert v-if="!isValid && isValidating === 0 && validationMessage" type="error">
+          <template #title>{{ t('settings.dialogs.onboarding.validationFailed') }}</template>
+          <template #content>
+            <div class="whitespace-pre-wrap break-all">{{ validationMessage }}</div>
+          </template>
+        </Alert>
+        <Alert v-else-if="isValid && isValidating === 0" type="success">
+          <template #title>{{ t('settings.dialogs.onboarding.validationSuccess') }}</template>
+        </Alert>
+      </div>
+      <div flex="~ col gap-4">
+        <div flex="~ col gap-4">
+          <span class="text-[18px] font-medium text-[#808080] dark:text-neutral-50">
+            {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.title') }}
+          </span>
+        </div>
+      <div class="rounded-xl border border-neutral-200 bg-white/80 p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900/40">
+        
+          <div class="mb-2 flex items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-base font-medium text-neutral-900 dark:text-neutral-50">
-                {{ cloneFile ? '上传完成，一键复刻' : '我要复刻' }}
+                {{ cloneFile ? t('settings.pages.providers.provider.volcengine.speech.voiceClone.uploadDone') : t('settings.pages.providers.provider.volcengine.speech.voiceClone.title') }}
               </span>
               <div class="flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
-                <span>语种</span>
+                <span>{{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.language') }}</span>
                 <select
                   v-model.number="selectedLanguage"
                   class="h-6 rounded border border-neutral-300 bg-transparent px-2 text-xs text-neutral-700 outline-none transition-colors dark:border-neutral-600 dark:bg-neutral-900/80 dark:text-neutral-200"
@@ -319,7 +391,7 @@ async function handleStartVoiceClone() {
                     {{ option.label }}
                   </option>
                 </select>
-                <span>音色</span>
+                <span>{{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.timbre') }}</span>
               </div>
             </div>
             <button
@@ -328,24 +400,27 @@ async function handleStartVoiceClone() {
               class="text-xs text-primary-500 hover:text-primary-600 dark:text-primary-400"
               @click="triggerSelectCloneFile"
             >
-              重新上传
+              {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.reupload') }}
             </button>
           </div>
+          <p class="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
+            {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.description') }}
+          </p>
 
           <template v-if="isRecording">
             <div class="flex flex-col items-center gap-4 py-6 text-center">
               <p class="text-sm text-neutral-500 dark:text-neutral-400">
-                请大声朗读下面文案
+                {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.recordingHint') }}
               </p>
               <p class="max-w-[520px] text-lg font-medium leading-relaxed text-neutral-900 dark:text-neutral-50">
-                贝加尔湖是世界上最古老、最深的淡水湖泊，位于俄罗斯西伯利亚地区，湖水极其清澈透明，是世界上最纯净的湖泊之一。
+                {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.recordingScript') }}
               </p>
               <Button
                 size="lg"
                 class="mt-2 px-8"
                 @click="toggleMicRecording"
               >
-                完成录制
+                {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.finishRecording') }}
               </Button>
               <div class="mt-4 flex items-center gap-6 text-xs text-neutral-500 dark:text-neutral-400">
                 <span>{{ recordingDurationText }}</span>
@@ -355,7 +430,7 @@ async function handleStartVoiceClone() {
                   @click="handleRestartRecording"
                 >
                   <span class="i-solar:refresh-line-duotone" />
-                  <span>重新录制</span>
+                  <span>{{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.rerecord') }}</span>
                 </button>
               </div>
             </div>
@@ -368,7 +443,7 @@ async function handleStartVoiceClone() {
                 size="lg"
                 @click="triggerSelectCloneFile"
               >
-                上传声音
+                {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.uploadVoice') }}
               </Button>
               <Button
                 class="flex-1 justify-center"
@@ -376,11 +451,11 @@ async function handleStartVoiceClone() {
                 variant="secondary"
                 @click="toggleMicRecording"
               >
-                开始录制
+                {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.startRecording') }}
               </Button>
             </div>
             <p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-              支持上传 m4a / wav / mp3 等常见音频格式，或直接用麦克风录制一段清晰、干净的人声片段。
+              {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.uploadFormats') }}
             </p>
           </template>
 
@@ -399,9 +474,16 @@ async function handleStartVoiceClone() {
                   {{ cloneFile.name }}
                 </span>
                 <span>
-                  建议选择时长 10 秒以上、背景安静的清晰语音。
+                  {{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.durationSuggest') }}
                 </span>
               </div>
+
+              <FieldInput
+                v-model="cloneVoiceId"
+                :label="t('settings.pages.providers.provider.volcengine.speech.voiceClone.voiceIdLabel')"
+                :description="t('settings.pages.providers.provider.volcengine.speech.voiceClone.voiceIdDescription')"
+                :placeholder="t('settings.pages.providers.provider.volcengine.speech.voiceClone.voiceIdPlaceholder')"
+              />
 
               <div class="flex flex-row gap-3">
                 <Button
@@ -410,7 +492,7 @@ async function handleStartVoiceClone() {
                   :disabled="cloneStatusTone === 'loading'"
                   @click="handleStartVoiceClone"
                 >
-                  {{ cloneStatusTone === 'loading' ? '正在复刻...' : '开始复刻' }}
+                  {{ cloneStatusTone === 'loading' ? t('settings.pages.providers.provider.volcengine.speech.voiceClone.cloning') : t('settings.pages.providers.provider.volcengine.speech.voiceClone.startClone') }}
                 </Button>
               </div>
             </div>
@@ -428,7 +510,7 @@ async function handleStartVoiceClone() {
             {{ cloneStatus }}
           </p>
         </div>
-
+        
         <input
           ref="fileInputRef"
           type="file"
@@ -445,7 +527,9 @@ async function handleStartVoiceClone() {
         :available-voices="availableVoices"
         :generate-speech="handleGenerateSpeech"
         :api-key-configured="apiKeyConfigured"
-        default-text="你好，这里是火山引擎语音合成测试。"
+        :enable-custom-voice-id-input="true"
+        :custom-voice-id="cloneVoiceId"
+        :default-text="t('settings.pages.providers.provider.volcengine.speech.defaultTestText')"
       />
     </template>
   </SpeechProviderSettings>

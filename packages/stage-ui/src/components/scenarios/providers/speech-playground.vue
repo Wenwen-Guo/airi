@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { VoiceInfo } from '../../../stores/providers'
 
-import { FieldCheckbox, FieldSelect } from '@proj-airi/ui'
+import { FieldCheckbox, FieldInput, FieldSelect } from '@proj-airi/ui'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -20,6 +20,16 @@ const props = defineProps<{
   // Current state
   apiKeyConfigured?: boolean
   voicesLoading?: boolean
+  /**
+   * 是否启用自定义音色 ID 输入。
+   * 仅需要在支持自定义音色 ID 的提供商（如火山引擎复刻后的音色）中开启。
+   */
+  enableCustomVoiceIdInput?: boolean
+  /**
+   * 外部传入的最近一次复刻成功的音色 ID。
+   * 用于在自定义音色模式下自动回填。
+   */
+  customVoiceId?: string
 }>()
 
 const { t } = useI18n()
@@ -33,6 +43,18 @@ const audioPlayer = ref<HTMLAudioElement | null>(null)
 const useSSML = ref(false)
 const ssmlText = ref('')
 const selectedVoice = ref('')
+const voiceMode = ref<'official' | 'custom'>('official')
+const customVoiceId = ref(props.customVoiceId || '')
+
+watch(
+  () => props.customVoiceId,
+  (newId) => {
+    if (typeof newId === 'string' && newId.trim()) {
+      customVoiceId.value = newId.trim()
+    }
+  },
+  { immediate: true },
+)
 
 // Watch for changes in available voices
 watch(
@@ -57,7 +79,10 @@ const voiceOptions = computed(() => {
 
 // Function to generate speech
 async function handleGenerateTestSpeech() {
-  if ((!testText.value.trim() && !useSSML.value) || (useSSML.value && !ssmlText.value.trim()) || !selectedVoice.value)
+  const usingCustomVoice = props.enableCustomVoiceIdInput && voiceMode.value === 'custom'
+  const effectiveVoiceId = usingCustomVoice ? customVoiceId.value.trim() : selectedVoice.value
+
+  if ((!testText.value.trim() && !useSSML.value) || (useSSML.value && !ssmlText.value.trim()) || !effectiveVoiceId)
     return
 
   isGenerating.value = true
@@ -70,9 +95,8 @@ async function handleGenerateTestSpeech() {
     }
 
     const input = useSSML.value ? ssmlText.value : testText.value
-    console.log('selectedVoice.value',selectedVoice.value);
-    
-    const response = await props.generateSpeech(input, selectedVoice.value, useSSML.value)
+
+    const response = await props.generateSpeech(input, effectiveVoiceId, useSSML.value)
 
     // Convert the response to a blob and create an object URL
     audioUrl.value = URL.createObjectURL(new Blob([response]))
@@ -167,20 +191,72 @@ defineExpose({
         />
       </template>
 
-      <FieldSelect
-        v-model="selectedVoice"
-        :options="voiceOptions"
-        :label="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.label')"
-        :description="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.description')"
-        layout="horizontal"
-      />
+      <div class="flex flex-col gap-3">
+        <div
+          v-if="enableCustomVoiceIdInput"
+          class="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400"
+        >
+          <span>声线来源</span>
+          <button
+            type="button"
+            class="rounded-full px-3 py-1 text-xs transition-colors"
+            :class="voiceMode === 'official'
+              ? 'bg-neutral-900 text-white dark:bg-neutral-50 dark:text-neutral-900'
+              : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'"
+            @click="voiceMode = 'official'"
+          >
+            官方声线
+          </button>
+          <button
+            type="button"
+            class="rounded-full px-3 py-1 text-xs transition-colors"
+            :class="voiceMode === 'custom'
+              ? 'bg-neutral-900 text-white dark:bg-neutral-50 dark:text-neutral-900'
+              : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'"
+            @click="voiceMode = 'custom'"
+          >
+            自定义声线
+          </button>
+        </div>
+
+        <FieldSelect
+          v-if="voiceMode === 'official' || !enableCustomVoiceIdInput"
+          v-model="selectedVoice"
+          :options="voiceOptions"
+          :label="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.label')"
+          :description="t('settings.pages.providers.provider.elevenlabs.playground.fields.field.voice.description')"
+          layout="horizontal"
+        />
+
+        <FieldInput
+          v-if="enableCustomVoiceIdInput && voiceMode === 'custom'"
+          v-model="customVoiceId"
+          label="自定义音色 ID"
+          description="使用你在声音复刻中获得的音色 ID。"
+          placeholder="例如：vcn_xiaoming_clone_123"
+        />
+      </div>
 
       <!-- Playground actions -->
       <button
         border="neutral-800 dark:neutral-200 solid 2" transition="border duration-250 ease-in-out"
         rounded-lg px-3 text="neutral-100 dark:neutral-900" py-1.5 text-sm
-        :disabled="isGenerating || voicesLoading || (!testText.trim() && !useSSML) || (useSSML && !ssmlText.trim()) || !selectedVoice || !apiKeyConfigured"
-        :class="{ 'opacity-50 cursor-not-allowed': isGenerating || voicesLoading || (!testText.trim() && !useSSML) || (useSSML && !ssmlText.trim()) || !selectedVoice || !apiKeyConfigured }"
+        :disabled="isGenerating
+          || voicesLoading
+          || (!testText.trim() && !useSSML)
+          || (useSSML && !ssmlText.trim())
+          || (!enableCustomVoiceIdInput && !selectedVoice)
+          || (enableCustomVoiceIdInput && voiceMode === 'official' && !selectedVoice)
+          || (enableCustomVoiceIdInput && voiceMode === 'custom' && !customVoiceId.trim())
+          || !apiKeyConfigured"
+        :class="{ 'opacity-50 cursor-not-allowed': isGenerating
+          || voicesLoading
+          || (!testText.trim() && !useSSML)
+          || (useSSML && !ssmlText.trim())
+          || (!enableCustomVoiceIdInput && !selectedVoice)
+          || (enableCustomVoiceIdInput && voiceMode === 'official' && !selectedVoice)
+          || (enableCustomVoiceIdInput && voiceMode === 'custom' && !customVoiceId.trim())
+          || !apiKeyConfigured }"
         bg="neutral-700 dark:neutral-300" @click="handleGenerateTestSpeech"
       >
         <div flex="~ row" items-center gap-2>
@@ -192,7 +268,13 @@ defineExpose({
       <div v-if="!apiKeyConfigured" class="mt-2 text-sm text-red-500">
         {{ t('settings.pages.providers.provider.elevenlabs.playground.validation.error-missing-api-key') }}
       </div>
-      <div v-if="voicesLoading || !selectedVoice" class="mt-2 text-sm text-red-500">
+      <div
+        v-if="voicesLoading
+          || (!enableCustomVoiceIdInput && !selectedVoice)
+          || (enableCustomVoiceIdInput && voiceMode === 'official' && !selectedVoice)
+          || (enableCustomVoiceIdInput && voiceMode === 'custom' && !customVoiceId.trim())"
+        class="mt-2 text-sm text-red-500"
+      >
         {{ voicesLoading ? t('settings.pages.modules.speech.sections.section.playground.select-voice.loading') : t('settings.pages.modules.speech.sections.section.playground.select-voice.required') }}
       </div>
       <div v-if="errorMessage" class="mt-2 text-sm text-red-500">

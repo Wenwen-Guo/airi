@@ -76,13 +76,16 @@ export function streamVolcengineTranscription(
     inputAudioStream,
     abortSignal,
   } = options
+  const appidFromOptions = typeof options.appid === 'string' ? options.appid.trim() : ''
+  const accessKeyFromOptions = typeof options.accessKey === 'string' ? options.accessKey.trim() : ''
+  const clusterFromOptions = typeof optionsCluster === 'string' ? optionsCluster.trim() : ''
 
-  const appid = (ENV_VOLCENGINE_APP_ID) ?? ''
-  const accessKey = (ENV_VOLCENGINE_API_KEY) ?? ''
-  const cluster = 'volcengine_streaming_common'
+  const appid = appidFromOptions || (ENV_VOLCENGINE_APP_ID) || ''
+  const accessKey = accessKeyFromOptions || (ENV_VOLCENGINE_API_KEY) || ''
+  const cluster = clusterFromOptions || 'volcengine_streaming_common'
 
   if (import.meta.env?.DEV) {
-    const fromEnv = !cluster
+    const fromEnv = !appidFromOptions && !accessKeyFromOptions && !clusterFromOptions
     console.log(
       '[Volc ASR] 配置来源:',
       fromEnv ? '环境变量 (.env)' : '设置页',
@@ -206,10 +209,12 @@ export function streamVolcengineTranscription(
       }
 
       const url = buildFullUrl('wss://openspeech.bytedance.com/api/v2/asr', {
-        api_jwt: jwt,
+        appid: appIdTrimmed,
+        token: jwt,
+        cluster: clusterTrimmed,
       })
 
-      const logUrl = url.replace(/api_jwt=[^&]+/, 'api_jwt=***')
+      const logUrl = url.replace(/token=[^&]+/, 'token=***')
       console.log('[Volc ASR] 正在连接', logUrl, '— 在 Network 的 WS 里点开每条，看「请求网址」是否包含 openspeech.bytedance.com')
       ws = new WebSocket(url)
       ws.binaryType = 'arraybuffer'
@@ -235,7 +240,7 @@ export function streamVolcengineTranscription(
         const config: any = {
           app: {
             appid: appIdTrimmed,
-            token: 'access token',
+            token: jwt,
             cluster: clusterTrimmed,
           },
           user: {

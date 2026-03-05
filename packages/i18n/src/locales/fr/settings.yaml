@@ -516,16 +516,16 @@ pages:
     provider:
       app-local-audio-transcription:
         title: Application (Locale)
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://github.com/huggingface/candle
       app-local-audio-speech:
         title: Application (Locale)
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://github.com/huggingface/candle
       browser-local-audio-transcription:
         title: Navigateur (Local)
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://huggingface.co/docs/transformers.js/api/transformers
       browser-local-audio-speech:
         title: Navigateur (Local)
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://huggingface.co/docs/transformers.js/api/transformers
       alibaba-cloud-model-studio:
         description: bailian.console.aliyun.com
         title: Studio de modèles Alibaba Cloud
@@ -744,6 +744,65 @@ pages:
       browser-web-speech-api:
         description: Browser-native STT (requires Chrome/Edge/Safari)
         title: Web Speech API
+        alert:
+          not-available:
+            title: Web Speech API Not Available
+            content: Web Speech API is not available in this browser. It requires Chrome, Edge, Safari, or other Chromium-based browsers. This provider cannot be used in your current environment.
+          free-native:
+            title: Free, Browser-Native Transcription
+            content: Web Speech API is a free, browser-native Speech-to-Text solution that requires no API keys or external services. It uses your browser's built-in speech recognition capabilities.
+        no-api-key-hint: No API key required - Web Speech API is free and built into your browser
+        fields:
+          recognition-language:
+            label: Recognition Language
+            description: Select the language for speech recognition
+          continuous:
+            label: Continuous Recognition
+            description: Keep listening continuously instead of stopping after each phrase
+          interim-results:
+            label: Show Interim Results
+            description: Display partial recognition results in real-time as you speak
+        test:
+          title: Speech-to-Text Test
+          description: Test Web Speech API transcription with your selected audio device. This test will always use Web Speech API regardless of your default hearing provider.
+          not-available: Web Speech API is not available in this browser
+          select-device-warning: Please select an audio input device to test
+          audio-input:
+            label: Audio Input Device
+            description: Select the audio input device for testing
+            placeholder: Select an audio input device
+          start: Start Speech-to-Text Test
+          stop: Stop Test
+          transcribing: Transcribing...
+          error-title: Transcription Error
+          streaming-hint: "Streaming mode: Transcription will appear in real-time as you speak (Web Speech API)"
+          result-label: Transcription Result
+          current-streaming: Current transcription (streaming)
+          final: Final transcription
+          no-result: No transcription yet. Click "Start Speech-to-Text Test" and speak into your microphone.
+          provider: Provider
+          language: Language
+          mode: Mode
+          continuous: Continuous
+          interim: Interim Results
+          yes: Yes
+          no: No
+          mode-streaming: Streaming (real-time)
+        status:
+          starting-stream: Starting audio stream...
+          starting-api: Starting Web Speech API transcription...
+          transcribing: Transcribing... (streaming)
+          complete: Transcription complete!
+          waiting: Waiting for speech...
+          listening: Listening for speech... (Web Speech API streaming mode)
+          stopped: Stopped
+        error:
+          stream-start: Failed to start audio stream. Please check microphone permissions.
+          stream-start-status: "Error: Failed to start audio stream"
+          select-device: Please select an audio input device first
+          not-available: Web Speech API is not available in this browser. Please use Chrome, Edge, or Safari.
+          no-stream: Audio stream is not available
+          no-stream-status: "Error: Audio stream is not available"
       transcriptions:
         playground:
           title: Terrain de test de transcription

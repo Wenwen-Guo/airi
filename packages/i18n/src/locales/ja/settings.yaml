@@ -744,6 +744,65 @@ pages:
       browser-web-speech-api:
         description: ブラウザネイティブSTT (Chrome/Edge/Safariが必要)
         title: Web Speech API
+        alert:
+          not-available:
+            title: Web Speech API は利用できません
+            content: このブラウザでは Web Speech API を利用できません。Chrome、Edge、Safari などの Chromium 系ブラウザが必要です。現在の環境ではこのプロバイダーは使用できません。
+          free-native:
+            title: 無料・ブラウザネイティブの音声認識
+            content: Web Speech API は API キーや外部サービス不要の無料の音声テキスト変換です。ブラウザ内蔵の音声認識機能を使用します。
+        no-api-key-hint: API キー不要 - Web Speech API は無料でブラウザに内蔵されています
+        fields:
+          recognition-language:
+            label: 認識言語
+            description: 音声認識に使用する言語を選択
+          continuous:
+            label: 連続認識
+            description: 各フレーズの後に停止せず、継続して聞き取る
+          interim-results:
+            label: 中間結果を表示
+            description: 話している間に部分的な認識結果をリアルタイムで表示
+        test:
+          title: 音声テキスト変換テスト
+          description: 選択したオーディオデバイスで Web Speech API の書き起こしをテストします。このテストはデフォルトのヒアリングプロバイダーに関係なく、常に Web Speech API を使用します。
+          not-available: このブラウザでは Web Speech API を利用できません
+          select-device-warning: テストするオーディオ入力デバイスを選択してください
+          audio-input:
+            label: オーディオ入力デバイス
+            description: テストに使用するオーディオ入力デバイスを選択
+            placeholder: オーディオ入力デバイスを選択
+          start: 音声テキスト変換テストを開始
+          stop: テストを停止
+          transcribing: 変換中...
+          error-title: 書き起こしエラー
+          streaming-hint: "ストリーミングモード：話すとリアルタイムで書き起こしが表示されます（Web Speech API）"
+          result-label: 書き起こし結果
+          current-streaming: 現在の書き起こし（ストリーミング）
+          final: 最終書き起こし
+          no-result: まだ書き起こしはありません。「音声テキスト変換テストを開始」をクリックしてマイクに話してください。
+          provider: プロバイダー
+          language: 言語
+          mode: モード
+          continuous: 連続認識
+          interim: 中間結果
+          yes: はい
+          no: いいえ
+          mode-streaming: ストリーミング（リアルタイム）
+        status:
+          starting-stream: オーディオストリームを開始しています...
+          starting-api: Web Speech API の書き起こしを開始しています...
+          transcribing: 変換中（ストリーミング）...
+          complete: 書き起こし完了！
+          waiting: 音声を待機中...
+          listening: 聞き取り中...（Web Speech API ストリーミングモード）
+          stopped: 停止しました
+        error:
+          stream-start: オーディオストリームを開始できませんでした。マイクの権限を確認してください。
+          stream-start-status: "エラー：オーディオストリームを開始できませんでした"
+          select-device: まずオーディオ入力デバイスを選択してください
+          not-available: このブラウザでは Web Speech API を利用できません。Chrome、Edge、Safari をご利用ください。
+          no-stream: オーディオストリームが利用できません
+          no-stream-status: "エラー：オーディオストリームが利用できません"
       transcriptions:
         playground:
           title: 文字起こし実験場

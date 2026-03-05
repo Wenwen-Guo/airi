@@ -516,16 +516,16 @@ pages:
     provider:
       app-local-audio-transcription:
         title: 應用程式內（本機）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://github.com/huggingface/candle
       app-local-audio-speech:
         title: 應用程式內（本機）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://github.com/huggingface/candle
       browser-local-audio-transcription:
         title: 瀏覽器內（本機）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://huggingface.co/docs/transformers.js/api/transformers
       browser-local-audio-speech:
         title: 瀏覽器內（本機）
-        description: https://github.com/moeru-ai/xsai-transformers
+        description: https://huggingface.co/docs/transformers.js/api/transformers
       alibaba-cloud-model-studio:
         description: bailian.console.aliyun.com
         title: 阿里百煉
@@ -726,6 +726,50 @@ pages:
               description: 可在控制台取得的 App ID
               label: App ID
         title: 火山引擎
+        speech:
+          baseUrl:
+            descriptionEnv: 目前未填寫時使用環境變數 VITE_VOLCENGINE_SPEECH_BASE_URL。
+            descriptionOptional: 可選；也可透過環境變數 VITE_VOLCENGINE_SPEECH_BASE_URL 設定。
+          validation:
+            baseUrlRequired: 請填寫 Base URL。
+          voiceClone:
+            title: 聲音複刻
+            uploadDone: 上傳完成，一鍵複刻
+            language: 語種
+            timbre: 音色
+            reupload: 重新上傳
+            description: 上傳音訊或錄製人聲，一鍵複刻為可用音色。
+            recordingHint: 請大聲朗讀下面文案
+            recordingScript: 貝加爾湖是世界上最古老、最深的淡水湖泊，位於俄羅斯西伯利亞地區，湖水極其清澈透明，是世界上最純淨的湖泊之一。
+            finishRecording: 完成錄製
+            rerecord: 重新錄製
+            uploadVoice: 上傳聲音
+            startRecording: 開始錄製
+            uploadFormats: 支援上傳 m4a / wav / mp3 等常見音訊格式，或直接用麥克風錄製一段清晰、乾淨的人聲片段。
+            voiceIdLabel: 音色 ID（可選）
+            voiceIdDescription: 若你已在火山引擎控制台建立目標音色，可在此填寫對應的音色 ID，一併傳給複刻介面。
+            voiceIdPlaceholder: 例如：vcn_xiaoming_clone_123
+            startClone: 開始複刻
+            cloning: 正在複刻...
+            selectFileFirst: 請先選擇一段用於複刻的音訊檔案。
+            uploading: 正在上傳音訊並建立聲音，請稍候……
+            requestFailed: '聲音複刻請求失敗：HTTP {status} {statusText} {text}'
+            submitted: 聲音複刻已提交。
+            successWithId: '聲音複刻成功，回傳 ID：{id}'
+            recordingReady: '已錄製音訊，將用於聲音複刻：{filename}'
+            recordingInProgress: 正在錄音…再次點擊「停止錄音」完成並使用這段音訊。
+            micNotSupported: 目前環境不支援麥克風錄音，請檢查瀏覽器或應用權限。
+            durationSuggest: 建議選擇時長 10 秒以上、背景安靜的清晰語音。
+          languages:
+            zh: 中文
+            en: 英文
+            ja: 日語
+            es: 西班牙語
+            id: 印尼語
+            pt: 葡萄牙語
+            de: 德語
+            fr: 法語
+          defaultTestText: 你好，這裡是火山引擎語音合成測試。
       xai:
         description: X.AI
         title: xAI
@@ -742,8 +786,67 @@ pages:
         description: Aliyun NLS
         title: Aliyun NLS
       browser-web-speech-api:
-        description: Browser-native STT (requires Chrome/Edge/Safari)
-        title: Web Speech API
+        description: 瀏覽器原生 STT（需 Chrome/Edge/Safari）
+        title: Web 語音 API
+        alert:
+          not-available:
+            title: Web 語音 API 不可用
+            content: 目前瀏覽器不支援 Web Speech API。請使用 Chrome、Edge、Safari 或其他基於 Chromium 的瀏覽器。目前環境無法使用此服務。
+          free-native:
+            title: 免費、瀏覽器原生語音辨識
+            content: Web Speech API 為免費的瀏覽器原生語音轉文字方案，無需 API 金鑰或外部服務，使用瀏覽器內建的語音辨識能力。
+        no-api-key-hint: 無需 API 金鑰，Web Speech API 免費且內建於瀏覽器
+        fields:
+          recognition-language:
+            label: 辨識語言
+            description: 選擇語音辨識使用的語言
+          continuous:
+            label: 連續辨識
+            description: 持續聆聽，不在每句話後自動停止
+          interim-results:
+            label: 顯示中間結果
+            description: 在您說話時即時顯示部分辨識結果
+        test:
+          title: 語音轉文字測試
+          description: 使用所選音訊裝置測試 Web Speech API 轉寫。此測試一律使用 Web Speech API，與預設聽覺服務來源無關。
+          not-available: 目前瀏覽器不支援 Web Speech API
+          select-device-warning: 請先選擇要測試的音訊輸入裝置
+          audio-input:
+            label: 音訊輸入裝置
+            description: 選擇用於測試的音訊輸入裝置
+            placeholder: 選擇音訊輸入裝置
+          start: 開始語音轉文字測試
+          stop: 停止測試
+          transcribing: 轉寫中...
+          error-title: 轉寫錯誤
+          streaming-hint: "串流模式：您說話時會即時顯示轉寫結果（Web Speech API）"
+          result-label: 轉寫結果
+          current-streaming: 目前轉寫（串流）
+          final: 最終轉寫
+          no-result: 尚無轉寫結果。點擊「開始語音轉文字測試」並對麥克風說話。
+          provider: 服務來源
+          language: 語言
+          mode: 模式
+          continuous: 連續辨識
+          interim: 中間結果
+          yes: 是
+          no: 否
+          mode-streaming: 串流（即時）
+        status:
+          starting-stream: 正在啟動音訊串流...
+          starting-api: 正在啟動 Web Speech API 轉寫...
+          transcribing: 轉寫中（串流）...
+          complete: 轉寫完成！
+          waiting: 等待語音...
+          listening: 正在聆聽...（Web Speech API 串流模式）
+          stopped: 已停止
+        error:
+          stream-start: 無法啟動音訊串流，請檢查麥克風權限。
+          stream-start-status: "錯誤：無法啟動音訊串流"
+          select-device: 請先選擇音訊輸入裝置
+          not-available: 目前瀏覽器不支援 Web Speech API，請使用 Chrome、Edge 或 Safari。
+          no-stream: 音訊串流不可用
+          no-stream-status: "錯誤：音訊串流不可用"
       transcriptions:
         playground:
           title: 實驗平台
