@@ -776,7 +776,7 @@ pages:
             uploadVoice: Upload audio
             startRecording: Start recording
             uploadFormats: 'Supports m4a / wav / mp3 and other common formats, or record a clear, clean voice segment with the microphone.'
-            voiceIdLabel: Voice ID (optional)
+            voiceIdLabel: Voice ID 
             voiceIdDescription: If you already created a target voice in Volcengine console, enter its ID here to pass to the clone API.
             voiceIdPlaceholder: e.g. vcn_xiaoming_clone_123
             startClone: Start clone

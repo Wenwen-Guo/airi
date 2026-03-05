@@ -1385,11 +1385,16 @@ export const useProvidersStore = defineStore('providers', () => {
 
           const speedRatio = (options.providerConfig.audio as any)?.speedRatio ?? 1.0
 
+          // 判断是否为官方声线：当前 voice 是否在预设列表中
+          const isOfficialVoice = VOLCENGINE_VOICES_PRESET.some(v => v.voiceType === options.voice)
+          const resourceId = isOfficialVoice ? 'seed-tts-2.0' : 'seed-icl-2.0'
+
           const url = resolvedBaseUrl
           const payload = {
             input: options.input,
             voice: options.voice,
             speedRatio,
+            resourceId,
           }
 
           const response = await fetch(url, {

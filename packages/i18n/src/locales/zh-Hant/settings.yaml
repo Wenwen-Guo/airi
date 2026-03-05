@@ -746,7 +746,7 @@ pages:
             uploadVoice: 上傳聲音
             startRecording: 開始錄製
             uploadFormats: 支援上傳 m4a / wav / mp3 等常見音訊格式，或直接用麥克風錄製一段清晰、乾淨的人聲片段。
-            voiceIdLabel: 音色 ID（可選）
+            voiceIdLabel: 音色 ID
             voiceIdDescription: 若你已在火山引擎控制台建立目標音色，可在此填寫對應的音色 ID，一併傳給複刻介面。
             voiceIdPlaceholder: 例如：vcn_xiaoming_clone_123
             startClone: 開始複刻

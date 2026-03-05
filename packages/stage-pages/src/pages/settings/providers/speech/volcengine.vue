@@ -14,7 +14,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE as string | undefined
+const VITE_DEEPSEEK_BASE_URL = import.meta.env.VITE_DEEPSEEK_BASE_URL as string | undefined
 const ENV_VOLCENGINE_SPEECH_BASE_URL = import.meta.env.VITE_VOLCENGINE_SPEECH_BASE_URL as string | undefined
 
 const { t } = useI18n()
@@ -118,15 +118,6 @@ onMounted(async () => {
 watch(providers, () => {
   debouncedRunConfigValidation()
 }, { deep: true })
-
-const LANGUAGE_KEYS = ['zh', 'en', 'ja', 'es', 'id', 'pt', 'de', 'fr'] as const
-const LANGUAGE_OPTIONS = computed(() =>
-  LANGUAGE_KEYS.map((key, i) => ({
-    value: i,
-    label: t(`settings.pages.providers.provider.volcengine.speech.languages.${key}`),
-  })),
-)
-
 
 const cloneName = ref('')
 const cloneVoiceId = ref('')
@@ -285,6 +276,34 @@ onBeforeUnmount(() => {
   }
 })
 
+/** 将 File 转为 base64 字符串（用于 JSON-RPC audio.data） */
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result as string
+      resolve(dataUrl.replace(/^data:[^;]+;base64,/, ''))
+    }
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+/** 从文件名或 MIME 推断音频格式（如 webm, mp3, wav） */
+function getAudioFormat(file: File): string {
+  const ext = file.name.split('.').pop()?.toLowerCase()
+  if (ext)
+    return ext
+  const mime = file.type?.toLowerCase()
+  if (mime?.includes('webm'))
+    return 'webm'
+  if (mime?.includes('mp3'))
+    return 'mp3'
+  if (mime?.includes('wav'))
+    return 'wav'
+  return 'webm'
+}
+
 async function handleStartVoiceClone() {
   if (!cloneFile.value) {
     cloneStatusTone.value = 'error'
@@ -296,17 +315,33 @@ async function handleStartVoiceClone() {
     cloneStatusTone.value = 'loading'
     cloneStatus.value = t('settings.pages.providers.provider.volcengine.speech.voiceClone.uploading')
 
-    const formData = new FormData()
-    formData.append('file', cloneFile.value)
-    formData.append('language', String(selectedLanguage.value))
-    if (cloneName.value.trim())
-      formData.append('name', cloneName.value.trim())
-    if (cloneVoiceId.value.trim())
-      formData.append('voiceId', cloneVoiceId.value.trim())
+    const audioData = await fileToBase64(cloneFile.value)
+    const audioFormat = getAudioFormat(cloneFile.value)
 
-    const response = await fetch(VITE_VOLCENGINE_SPEECH_BASE_URL_VOICE_CLONE, {
+    const body = {
+      jsonrpc: '2.0',
+      id: `voice-clone-${Date.now()}`,
+      method: 'initialize',
+      params: {
+        name: 'voice_clone_train_v3',
+        arguments: {
+          speaker_id: cloneVoiceId.value.trim() || undefined,
+          audio: {
+            data: audioData,
+            format: audioFormat,
+            text: '', //  transcript，若接口必填可后续在 UI 增加输入
+          },
+          language: selectedLanguage.value,
+          model_types: [0],
+          ...(cloneName.value.trim() ? { resource_id: cloneName.value.trim() } : {}),
+        },
+      },
+    }
+
+    const response = await fetch(`${VITE_DEEPSEEK_BASE_URL}/mcp/volc-voiceclone`, {
       method: 'POST',
-      body: formData,
+      headers: { 'Authorization': 'Bearer AUTH-BOWONG777' },
+      body: JSON.stringify(body),
     })
 
     if (!response.ok) {
@@ -317,10 +352,10 @@ async function handleStartVoiceClone() {
     let message = t('settings.pages.providers.provider.volcengine.speech.voiceClone.submitted')
     try {
       const data = await response.json() as any
-      const id = data?.id ?? data?.voiceId ?? data?.voiceType
-      if (id) {
-        cloneVoiceId.value = String(id)
-        message = t('settings.pages.providers.provider.volcengine.speech.voiceClone.successWithId', { id: String(id) })
+      const resultId = data?.result?.speaker_id ?? data?.result?.resource_id ?? data?.id ?? data?.voiceId ?? data?.voiceType
+      if (resultId) {
+        cloneVoiceId.value = String(resultId)
+        message = t('settings.pages.providers.provider.volcengine.speech.voiceClone.successWithId', { id: String(resultId) })
       }
     }
     catch {
@@ -377,22 +412,6 @@ async function handleStartVoiceClone() {
               <span class="text-base font-medium text-neutral-900 dark:text-neutral-50">
                 {{ cloneFile ? t('settings.pages.providers.provider.volcengine.speech.voiceClone.uploadDone') : t('settings.pages.providers.provider.volcengine.speech.voiceClone.title') }}
               </span>
-              <div class="flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
-                <span>{{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.language') }}</span>
-                <select
-                  v-model.number="selectedLanguage"
-                  class="h-6 rounded border border-neutral-300 bg-transparent px-2 text-xs text-neutral-700 outline-none transition-colors dark:border-neutral-600 dark:bg-neutral-900/80 dark:text-neutral-200"
-                >
-                  <option
-                    v-for="option in LANGUAGE_OPTIONS"
-                    :key="option.value"
-                    :value="option.value"
-                  >
-                    {{ option.label }}
-                  </option>
-                </select>
-                <span>{{ t('settings.pages.providers.provider.volcengine.speech.voiceClone.timbre') }}</span>
-              </div>
             </div>
             <button
               v-if="cloneFile"
